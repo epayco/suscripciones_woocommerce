@@ -1,7 +1,6 @@
 <?php
 
 namespace EpaycoSubscription\Woocommerce\Helpers;
-use EpaycoSubscription\Woocommerce\Helpers\Form;
 use function wp_verify_nonce;
 use function wp_unslash;
 use function sanitize_text_field;
@@ -78,7 +77,7 @@ class Url
      */
     public function getCurrentPage(): string
     {
-        if (function_exists('wp_verify_nonce') && isset($_GET['page']) && isset($_GET['_wpnonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'])), 'your_nonce_action')) {
+        if (isset($_GET['page'])) {
             return sanitize_text_field(wp_unslash($_GET['page']));
         }
         return '';
@@ -91,8 +90,8 @@ class Url
      */
     public function getCurrentSection(): string
     {
-        if (isset($_GET['section']) && isset($_GET['_wpnonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'])), 'your_nonce_action')) {
-            return Form::sanitizedGetData('section');
+        if (isset($_GET['section'])) {
+            return sanitize_text_field(wp_unslash($_GET['section']));
         }
         return '';
     }
@@ -104,8 +103,8 @@ class Url
      */
     public function getCurrentTab(): string
     {
-        if (isset($_GET['tab']) && isset($_GET['_wpnonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpnonce'])), 'your_nonce_action')) {
-            return Form::sanitizedGetData('tab');
+        if (isset($_GET['tab'])) {
+            return sanitize_text_field(wp_unslash($_GET['tab']));
         }
         return '';
     }
