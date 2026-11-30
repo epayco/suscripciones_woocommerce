@@ -396,11 +396,9 @@ class EpaycoSuscription extends AbstractGateway
     public function ePaycoSubscription_credentials_validation($validationData)
     {
         $public_key = sanitize_text_field($validationData['epayco_publickey']);
-        $private_key = sanitize_text_field($validationData['epayco_privatey']);
-        $environment = isset($validationData['environment']) ? sanitize_text_field($validationData['environment']) : ($this->get_option('environment') ? 'test' : 'production');
 
         // Validate the keys directly with the public key endpoint
-        $validation_url = 'https://eks-rest-pagos-service.epayco.io/restpagos/validarllaves?public_key=' . trim($public_key);
+        $validation_url = 'https://eks-rest-pagos-service.epayco.io/restpagos/validarllaves?public_key=' . rawurlencode(trim($public_key));
         $response = wp_remote_get($validation_url);
 
         if (is_wp_error($response)) {

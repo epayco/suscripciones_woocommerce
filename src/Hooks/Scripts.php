@@ -51,7 +51,7 @@ class Scripts
     public function registerAdminScript(string $name, string $file, array $variables = []): void
     {
         add_action('admin_enqueue_scripts', function () use ($name, $file, $variables) {
-            $this->registerScript($name, $file, $variables);
+            $this->registerScript($name, $file, $variables, ['jquery']);
         });
     }
 
@@ -133,9 +133,9 @@ class Scripts
      *
      * @return void
      */
-    private function registerScript(string $name, string $file, array $variables = []): void
+    private function registerScript(string $name, string $file, array $variables = [], array $dependencies = []): void
     {
-        wp_enqueue_script($name, $file, [], $this->url->assetVersion(), true);
+        wp_enqueue_script($name, $file, $dependencies, $this->url->assetVersion(), true);
 
         if ($variables) {
             wp_localize_script($name, $name . self::SUFFIX, $variables);
