@@ -13,7 +13,7 @@ window.addEventListener("load", (function () {
                 unexpectedError: "Error inesperado",
                 unexpectedErrorDesc: "No se recibió respuesta válida del servidor",
                 fieldRequired: "Campo requerido",
-                fieldRequiredDesc: "Por favor ingresa la clave pública de API",
+                fieldRequiredDesc: "Por favor ingresa la clave pública y privada de API",
                 invalidCredentials: "Las credenciales no son válidas"
             },
             en: {
@@ -25,7 +25,7 @@ window.addEventListener("load", (function () {
                 unexpectedError: "Unexpected error",
                 unexpectedErrorDesc: "Invalid response from server",
                 fieldRequired: "Required field",
-                fieldRequiredDesc: "Please enter your API public key",
+                fieldRequiredDesc: "Please enter your API public and private keys",
                 invalidCredentials: "Credentials are not valid"
             }
         };
@@ -57,10 +57,13 @@ window.addEventListener("load", (function () {
             var url_plugin = $("#path_plugin")[0].innerHTML.trim();
 
             const epayco_publickey = $("input:text[name=woocommerce_woo-epaycosubscription_apiKey]").val().replace(/\s/g, "");
+            const epayco_privatekey = $("input[name=woocommerce_woo-epaycosubscription_privateKey]").val().replace(/\s/g, "");
 
-            if (epayco_publickey !== "") {
+            if (epayco_publickey !== "" && epayco_privatekey !== "") {
                 var formData = new FormData();
                 formData.append("epayco_publickey", epayco_publickey);
+                formData.append("epayco_privatey", epayco_privatekey);
+                formData.append("_wpnonce", $("#validation_nonce").text().trim());
                 $.ajax({
                     url: url_validate,
                     type: "post",
@@ -78,13 +81,24 @@ window.addEventListener("load", (function () {
                                 msgs.validationSuccess,
                                 msgs.validationSuccessDesc
                             );
+                        } else if (response && response.error_code === "connection_error") {
+                            updateEpaycoModal(
+                                url_plugin + "logo_warning.png",
+                                msgs.connectionError,
+                                msgs.connectionErrorDesc
+                            );
+                        } else if (response && response.error_code === "request_error") {
+                            updateEpaycoModal(
+                                url_plugin + "logo_warning.png",
+                                msgs.unexpectedError,
+                                msgs.unexpectedErrorDesc
+                            );
                         } else if (response && response.success === false) {
                             // Handle error response
-                            const errorMsg = response.message || msgs.invalidCredentials;
                             updateEpaycoModal(
                                 url_plugin + "logo_warning.png",
                                 msgs.validationError,
-                                errorMsg
+                                msgs.invalidCredentials
                             );
                         } else {
                             // Handle unexpected response format
