@@ -260,7 +260,7 @@ ease;
   height: 688px;
   border-radius: 5px;
   background: white;
-  z-index: 9999;
+  z-index: 9999 !important;
 }
 
 .loader,
@@ -2683,7 +2683,7 @@ input[type="checkbox"]:checked + label:before {
 #web-checkout-content .estilosContryName {
   text-align: left !important;
   font-size: 15px !important;
-  margin-top: 40px !important;
+  margin-top: 50px !important;
   margin-left: 50px !important;
   padding: unset !important;
 }
@@ -2920,7 +2920,8 @@ input[type="checkbox"]:checked + label:before {
 
 #web-checkout-content .dropdown dd {
   position: relative;
-  margin-top: -11% !important;
+  /* Evitar que el contenedor se desplace al mostrar el dropdown */
+  margin-top: 0 !important;
 }
 
 #web-checkout-content .dropdown a,
@@ -2945,13 +2946,13 @@ input[type="checkbox"]:checked + label:before {
   display: none;
   left: 0;
   padding: 5px 0;
-  position: inherit;
-  top: 2px;
+  position: absolute;
+  top: calc(100% + 6px);
   min-width: 170px;
   list-style: none;
   height: 225px;
   overflow-y: auto;
-  z-index: 1;
+  z-index: 99999;
 }
 
 #web-checkout-content .dropdown span.value {
@@ -3283,7 +3284,7 @@ input[type="checkbox"]:checked + label:before {
 
 /* Estilos para el botón de ePayco */
 .button-epayco {
-  background-image: url(https://multimedia-epayco-preprod.s3.us-east-1.amazonaws.com/plugins-sdks/botonPagarEpayco.png);
+  background-image: url(https://multimedia.epayco.io/plugins-sdks/botonPagarEpayco.png);
   background-repeat: no-repeat;
   height: 35px;
   width: 312px;

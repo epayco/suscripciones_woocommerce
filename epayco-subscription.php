@@ -2,14 +2,14 @@
 
 /**
  * @since             1.0.0
- * @package           epayco-subscriptions-for-woocommerce
+ * @package           suscripciones_woocommerce
  *
  * @wordpress-plugin
  * Plugin Name:       ePayco Subscriptions for WooCommerce
  * Description:       Plugin ePayco Subscription
- * Version:           6.5.3
+ * Version:           6.6.3
  * Author:            ePayco
- * Text Domain:       epayco-subscriptions-for-woocommerce
+ * Text Domain:       suscripciones_woocommerce
  * Author URI:
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -62,8 +62,8 @@ if (!class_exists('WoocommerceEpaycoSubscription')) {
 }
 
 
-register_activation_hook(__FILE__, 'eps_register_activate');
-register_deactivation_hook(__FILE__, 'eps_disable_plugin');
+register_activation_hook(__FILE__, 'EPAYCO_SFW_register_activate');
+register_deactivation_hook(__FILE__, 'EPAYCO_SFW_disable_plugin');
 add_filter('upgrader_post_install', function (bool $response, array $hookExtra): bool {
     if (($hookExtra['plugin'] ?? '') !== plugin_basename(__FILE__)) {
         return $response;
@@ -72,27 +72,28 @@ add_filter('upgrader_post_install', function (bool $response, array $hookExtra):
     return $response;
 }, 10, 2);
 
-function eps_register_activate()
+function EPAYCO_SFW_register_activate()
 {
     update_option('_eps_execute_activate', 1);
 }
 
-function eps_disable_plugin(): void
+function EPAYCO_SFW_disable_plugin(): void
 {
     //$GLOBALS['epaycosuscription']->disablePlugin();
 }
 
-//add_action('plugins_loaded', 'register_epayco_suscription_order_status');
-//add_filter('wc_order_statuses', 'add_epayco_suscription_to_order_statuses');
-//add_action('admin_head', 'styling_admin_suscription_order_list');
-//add_action('woocommerce_checkout_update_order_meta', 'some_custom_checkout_field_update_order_meta');
-function epaycosubscription_woocommerce_addon_settings_link( $links ) {
-    array_push( $links, '<a href="admin.php?page=wc-settings&tab=checkout&section=woo-epaycosubscription">' . __( 'Configuración' ) . '</a>' );
+//add_action('plugins_loaded', 'EPAYCO_SFW_register_epayco_suscription_order_status');
+//add_filter('wc_order_statuses', 'EPAYCO_SFW_add_epayco_suscription_to_order_statuses');
+//add_action('admin_head', 'EPAYCO_SFW_styling_admin_suscription_order_list');
+//add_action('woocommerce_checkout_update_order_meta', 'EPAYCO_SFW_some_custom_checkout_field_update_order_meta');
+function epaycosubscription_woocommerce_addon_settings_link($links)
+{
+    array_push($links, '<a href="admin.php?page=wc-settings&tab=checkout&section=woo-epaycosubscription">' . __('Settings', 'suscripciones_woocommerce') . '</a>');
     return $links;
 }
 
-add_filter( "plugin_action_links_".plugin_basename( __FILE__ ),'epaycosubscription_woocommerce_addon_settings_link' );
-function register_epayco_suscription_order_status()
+add_filter("plugin_action_links_" . plugin_basename(__FILE__), 'epaycosubscription_woocommerce_addon_settings_link');
+function EPAYCO_SFW_register_epayco_suscription_order_status()
 {
     register_post_status('wc-epayco-failed', array(
         'label' => 'ePayco Pago Fallido',
@@ -104,7 +105,7 @@ function register_epayco_suscription_order_status()
         'label_count' => _n_noop(
             'ePayco Pago Fallido <span class="count">(%s)</span>',
             'ePayco Pago Fallido <span class="count">(%s)</span>',
-            'epayco-subscriptions-for-woocommerce'
+            'suscripciones_woocommerce'
         )
     ));
 
@@ -118,7 +119,7 @@ function register_epayco_suscription_order_status()
         'label_count' => _n_noop(
             'ePayco Pago Fallido Prueba <span class="count">(%s)</span>',
             'ePayco Pago Fallido Prueba <span class="count">(%s)</span>',
-            'epayco-subscriptions-for-woocommerce'
+            'suscripciones_woocommerce'
         )
     ));
 
@@ -132,7 +133,7 @@ function register_epayco_suscription_order_status()
         'label_count' => _n_noop(
             'ePayco Pago Cancelado <span class="count">(%s)</span>',
             'ePayco Pago Cancelado <span class="count">(%s)</span>',
-            'epayco-subscriptions-for-woocommerce'
+            'suscripciones_woocommerce'
         )
     ));
 
@@ -146,7 +147,7 @@ function register_epayco_suscription_order_status()
         'label_count' => _n_noop(
             'ePayco Pago Cancelado Prueba <span class="count">(%s)</span>',
             'ePayco Pago Cancelado Prueba <span class="count">(%s)</span>',
-            'epayco-subscriptions-for-woocommerce'
+            'suscripciones_woocommerce'
         )
     ));
 
@@ -160,7 +161,7 @@ function register_epayco_suscription_order_status()
         'label_count' => _n_noop(
             'ePayco Pago Pendiente <span class="count">(%s)</span>',
             'ePayco Pago Pendiente <span class="count">(%s)</span>',
-            'epayco-subscriptions-for-woocommerce'
+            'suscripciones_woocommerce'
         )
     ));
 
@@ -174,7 +175,7 @@ function register_epayco_suscription_order_status()
         'label_count' => _n_noop(
             'ePayco Pago Pendiente Prueba <span class="count">(%s)</span>',
             'ePayco Pago Pendiente Prueba <span class="count">(%s)</span>',
-            'epayco-subscriptions-for-woocommerce'
+            'suscripciones_woocommerce'
         )
     ));
 
@@ -188,7 +189,7 @@ function register_epayco_suscription_order_status()
         'label_count' => _n_noop(
             'ePayco Procesando Pago <span class="count">(%s)</span>',
             'ePayco Procesando Pago <span class="count">(%s)</span>',
-            'epayco-subscriptions-for-woocommerce'
+            'suscripciones_woocommerce'
         )
     ));
 
@@ -202,7 +203,7 @@ function register_epayco_suscription_order_status()
         'label_count' => _n_noop(
             'ePayco Procesando Pago Prueba<span class="count">(%s)</span>',
             'ePayco Procesando Pago Prueba<span class="count">(%s)</span>',
-            'epayco-subscriptions-for-woocommerce'
+            'suscripciones_woocommerce'
         )
     ));
 
@@ -213,7 +214,7 @@ function register_epayco_suscription_order_status()
         'show_in_admin_all_list' => true,
         'exclude_from_search' => false,
         /* translators: %s representa la cantidad de pedidos con estado "ePayco Pago Cancelado Prueba" */
-        'label_count' => _n_noop('Procesando<span class="count">(%s)</span>', 'Procesando<span class="count">(%s)</span>', 'epayco-subscriptions-for-woocommerce')
+        'label_count' => _n_noop('Procesando<span class="count">(%s)</span>', 'Procesando<span class="count">(%s)</span>', 'suscripciones_woocommerce')
     ));
 
     register_post_status('wc-processing_test', array(
@@ -223,7 +224,7 @@ function register_epayco_suscription_order_status()
         'show_in_admin_all_list' => true,
         'exclude_from_search' => false,
         /* translators: %s representa la cantidad de pedidos con estado "Procesando Prueba" */
-        'label_count' => _n_noop('Procesando Prueba<span class="count">(%s)</span>', 'Procesando Prueba<span class="count">(%s)</span>', 'epayco-subscriptions-for-woocommerce')
+        'label_count' => _n_noop('Procesando Prueba<span class="count">(%s)</span>', 'Procesando Prueba<span class="count">(%s)</span>', 'suscripciones_woocommerce')
     ));
 
     register_post_status('wc-epayco-completed', array(
@@ -233,7 +234,7 @@ function register_epayco_suscription_order_status()
         'show_in_admin_all_list' => true,
         'exclude_from_search' => false,
         /* translators: %s representa la cantidad de pedidos con estado "ePayco Pago Completado" */
-        'label_count' => _n_noop('ePayco Pago Completado <span class="count">(%s)</span>', 'ePayco Pago Completado <span class="count">(%s)</span>', 'epayco-subscriptions-for-woocommerce')
+        'label_count' => _n_noop('ePayco Pago Completado <span class="count">(%s)</span>', 'ePayco Pago Completado <span class="count">(%s)</span>', 'suscripciones_woocommerce')
     ));
 
     register_post_status('wc-epayco_completed', array(
@@ -243,7 +244,7 @@ function register_epayco_suscription_order_status()
         'show_in_admin_all_list' => true,
         'exclude_from_search' => false,
         /* translators: %s representa la cantidad de pedidos con estado "ePayco Pago Completado Prueba" */
-        'label_count' => _n_noop('ePayco Pago Completado Prueba <span class="count">(%s)</span>', 'ePayco Pago Completado Prueba <span class="count">(%s)</span>', 'epayco-subscriptions-for-woocommerce')
+        'label_count' => _n_noop('ePayco Pago Completado Prueba <span class="count">(%s)</span>', 'ePayco Pago Completado Prueba <span class="count">(%s)</span>', 'suscripciones_woocommerce')
     ));
 
     register_post_status('wc-completed', array(
@@ -253,7 +254,7 @@ function register_epayco_suscription_order_status()
         'show_in_admin_all_list' => true,
         'exclude_from_search' => false,
         /* translators: %s representa la cantidad de pedidos con estado "Completado" */
-        'label_count' => _n_noop('Completado<span class="count">(%s)</span>', 'Completado<span class="count">(%s)</span>', 'epayco-subscriptions-for-woocommerce')
+        'label_count' => _n_noop('Completado<span class="count">(%s)</span>', 'Completado<span class="count">(%s)</span>', 'suscripciones_woocommerce')
     ));
 
     register_post_status('wc-completed_test', array(
@@ -263,11 +264,11 @@ function register_epayco_suscription_order_status()
         'show_in_admin_all_list' => true,
         'exclude_from_search' => false,
         /* translators: %s representa la cantidad de pedidos con estado "Completado Prueba" */
-        'label_count' => _n_noop('Completado Prueba<span class="count">(%s)</span>', 'Completado Prueba<span class="count">(%s)</span>', 'epayco-subscriptions-for-woocommerce')
+        'label_count' => _n_noop('Completado Prueba<span class="count">(%s)</span>', 'Completado Prueba<span class="count">(%s)</span>', 'suscripciones_woocommerce')
     ));
 }
 
-function add_epayco_suscription_to_order_statuses($order_statuses)
+function EPAYCO_SFW_add_epayco_suscription_to_order_statuses($order_statuses)
 {
     $new_order_statuses = array();
     $epayco_order = get_option('epayco_order_status');
@@ -329,7 +330,7 @@ function add_epayco_suscription_to_order_statuses($order_statuses)
     return $new_order_statuses;
 }
 
-function styling_admin_suscription_order_list()
+function EPAYCO_SFW_styling_admin_suscription_order_list()
 {
     global $pagenow, $post;
     if ($pagenow != 'edit.php') return; // Exit
@@ -397,7 +398,7 @@ function styling_admin_suscription_order_list()
 <?php
 }
 
-function activate_subscription_epayco()
+function EPAYCO_SFW_activate_subscription_epayco()
 {
     global $wpdb;
 
@@ -408,8 +409,8 @@ function activate_subscription_epayco()
 
 
 
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-    if ($wpdb->get_var("SHOW TABLES LIKE '{$table_subscription_epayco}'") !== $table_subscription_epayco) {
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_subscription_epayco ) ) !== $table_subscription_epayco ) {
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
         $sql = "CREATE TABLE {$table_subscription_epayco} (
@@ -436,7 +437,7 @@ function activate_subscription_epayco()
     add_option('subscription_epayco_se_redirect', true);
 }
 
-function some_custom_checkout_field_update_order_meta($order_id)
+function EPAYCO_SFW_some_custom_checkout_field_update_order_meta($order_id)
 {
 
 
@@ -448,7 +449,7 @@ function some_custom_checkout_field_update_order_meta($order_id)
     }
 }
 
-register_activation_hook(__FILE__, 'activate_subscription_epayco');
+register_activation_hook(__FILE__, 'EPAYCO_SFW_activate_subscription_epayco');
 
 add_action('woocommerce_set_additional_field_value', function ($key, $value, $group, $wc_object) {
     if ('epayco/billing_type_document' === $key) {
@@ -459,37 +460,167 @@ add_action('woocommerce_set_additional_field_value', function ($key, $value, $gr
     }
 }, 10, 4);
 
+
+add_filter('woocommerce_checkout_fields', function ($fields) {
+    // Detectar idioma de WordPress (solo 'en' o 'es')
+    $lang = get_locale();
+    if (is_string($lang) && strpos($lang, '_') !== false) {
+        $parts = explode('_', $lang);
+        $lang = $parts[0];
+    }
+    $is_english = ($lang === 'en'); // True for English, False for Spanish or any other language
+
+    if ($is_english) {
+        $label_type_doc = __('Type of Identification Document', 'suscripciones_woocommerce');
+        $placeholder_type_doc = __('Select document type', 'suscripciones_woocommerce');
+        $select_type_doc = __('Select the type of document', 'suscripciones_woocommerce');
+        $label_dni = __('Document Number', 'suscripciones_woocommerce');
+
+        $doc_types = array(
+            ''     => $select_type_doc,
+            'CC'   => __('Citizenship ID Card', 'suscripciones_woocommerce'),
+            'CE'   => __('Foreigner ID Card', 'suscripciones_woocommerce'),
+            'PPN'  => __('Passport', 'suscripciones_woocommerce'),
+            'SSN'  => __('Social Security Number', 'suscripciones_woocommerce'),
+            'LIC'  => __('Driver License', 'suscripciones_woocommerce'),
+            'NIT'  => __('Tax Identification Number (NIT)', 'suscripciones_woocommerce'),
+            'TI'   => __('Identity Card', 'suscripciones_woocommerce'),
+            'DNI'  => __('National Identification Document', 'suscripciones_woocommerce')
+        );
+    } else {
+        $label_type_doc = __('Tipo de Identificación', 'suscripciones_woocommerce');
+        $placeholder_type_doc = __('Seleccionar tipo de documento', 'suscripciones_woocommerce');
+        $select_type_doc = __('Seleccione el tipo de documento', 'suscripciones_woocommerce');
+        $label_dni = __('Número de documento', 'suscripciones_woocommerce');
+
+        $doc_types = array(
+            ''     => $select_type_doc,
+            'CC'   => __('Cédula de ciudadanía', 'suscripciones_woocommerce'),
+            'CE'   => __('Cédula de extranjería', 'suscripciones_woocommerce'),
+            'PPN'  => __('Pasaporte', 'suscripciones_woocommerce'),
+            'SSN'  => __('Número de seguridad social', 'suscripciones_woocommerce'),
+            'LIC'  => __('Licencia de conducción', 'suscripciones_woocommerce'),
+            'NIT'  => __('Número de identificación tributaria (NIT)', 'suscripciones_woocommerce'),
+            'TI'   => __('Tarjeta de identidad', 'suscripciones_woocommerce'),
+            'DNI'  => __('Documento nacional de identificación', 'suscripciones_woocommerce')
+        );
+    }
+
+    $fields['billing']['epayco_billing_type_document'] = array(
+        'label'       => $label_type_doc,
+        'placeholder' => $placeholder_type_doc,
+        'required'    => true,
+        'clear'       => false,
+        'type'        => 'select',
+        'class'       => ['form-row-wide'],
+        'default'     => 'CC',
+        'options'     => $doc_types,
+    );
+
+    $fields['billing']['epayco_billing_dni'] = array(
+        'label'       => $label_dni,
+        'required'    => true,
+        'class'       => ['form-row-wide'],
+        'clear'       => false,
+        'type'        => 'text',
+    );
+
+    return $fields;
+});
+
+
+
+// WooCommerce validates the checkout nonce before this hook is executed.
+// phpcs:disable WordPress.Security.NonceVerification.Missing
+
+add_action(
+    'woocommerce_checkout_create_order',
+    function ($order, $data) {
+        if (isset($_POST['epayco_billing_type_document'])) {
+            $order->update_meta_data(
+                '_epayco_billing_type_document',
+                sanitize_text_field(
+                    wp_unslash($_POST['epayco_billing_type_document'])
+                )
+            );
+        }
+
+        if (isset($_POST['epayco_billing_dni'])) {
+            $order->update_meta_data(
+                '_epayco_billing_dni',
+                sanitize_text_field(
+                    wp_unslash($_POST['epayco_billing_dni'])
+                )
+            );
+        }
+    },
+    20,
+    2
+);
+
+// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+//blocks checkout fields
+
 add_action('woocommerce_init', function () {
+    // Detectar idioma de WordPress (solo 'en' o 'es')
+    $lang = get_locale();
+    if (is_string($lang) && strpos($lang, '_') !== false) {
+        $parts = explode('_', $lang);
+        $lang = $parts[0];
+    }
+    $is_english = ($lang === 'en'); // True for English, False for Spanish or any other language
+
+    if ($is_english) {
+        $label_type_doc = __('Identification Document', 'suscripciones_woocommerce');
+        $placeholder_type_doc = __('Select document type', 'suscripciones_woocommerce');
+        $label_dni = __('Document Number', 'suscripciones_woocommerce');
+
+        $doc_types_options = [
+            ['value' => 'CC', 'label' => __('Citizenship ID Card', 'suscripciones_woocommerce')],
+            ['value' => 'CE', 'label' => __('Foreigner ID Card', 'suscripciones_woocommerce')],
+            ['value' => 'PPN', 'label' => __('Passport', 'suscripciones_woocommerce')],
+            ['value' => 'SSN', 'label' => __('Social Security Number', 'suscripciones_woocommerce')],
+            ['value' => 'LIC', 'label' => __('Driver License', 'suscripciones_woocommerce')],
+            ['value' => 'NIT', 'label' => __('Tax Identification Number (NIT)', 'suscripciones_woocommerce')],
+            ['value' => 'TI', 'label' => __('Identity Card', 'suscripciones_woocommerce')],
+            ['value' => 'DNI', 'label' => __('National Identification Document', 'suscripciones_woocommerce')]
+        ];
+    } else {
+        $label_type_doc = __('Tipo de Identificación', 'suscripciones_woocommerce');
+        $placeholder_type_doc = __('Seleccionar tipo de documento', 'suscripciones_woocommerce');
+        $label_dni = __('Número de documento', 'suscripciones_woocommerce');
+
+        $doc_types_options = [
+            ['value' => 'CC', 'label' => __('Cédula de ciudadanía', 'suscripciones_woocommerce')],
+            ['value' => 'CE', 'label' => __('Cédula de extranjería', 'suscripciones_woocommerce')],
+            ['value' => 'PPN', 'label' => __('Pasaporte', 'suscripciones_woocommerce')],
+            ['value' => 'SSN', 'label' => __('Número de seguridad social', 'suscripciones_woocommerce')],
+            ['value' => 'LIC', 'label' => __('Licencia de conducción', 'suscripciones_woocommerce')],
+            ['value' => 'NIT', 'label' => __('(NIT) Número de identificación tributaria', 'suscripciones_woocommerce')],
+            ['value' => 'TI', 'label' => __('Tarjeta de identidad', 'suscripciones_woocommerce')],
+            ['value' => 'DNI', 'label' => __('Documento nacional de identificación', 'suscripciones_woocommerce')]
+        ];
+    }
 
     woocommerce_register_additional_checkout_field(
         array(
             'id'          => 'epayco/billing_type_document',
-            'label'       => __('Tipo de documento', 'epayco-subscriptions-for-woocommerce'), // Corregido
-            'placeholder' => 'Seleccionar tipo de documento',
+            'label'       => $label_type_doc,
+            'placeholder' => $placeholder_type_doc,
             'location'    => 'contact',
             'type'        => 'select',
             'required'    => true,
             'class'       => ['custom-field-class'],
             'default'     => 'CC',
-            'options'     => [
-                // ['value' => 'Seleccionar', 'label' => __('Seleccione el tipo de documento', 'epayco-subscriptions-for-woocommerce')],
-                ['value' => 'CC', 'label' => __('Cédula de ciudadanía', 'epayco-subscriptions-for-woocommerce')], // Corregido
-                ['value' => 'CE', 'label' => __('Cédula de extranjería', 'epayco-subscriptions-for-woocommerce')], // Corregido
-                ['value' => 'PPN', 'label' => __('Pasaporte', 'epayco-subscriptions-for-woocommerce')], // Corregido
-                ['value' => 'SSN', 'label' => __('Número de seguridad social', 'epayco-subscriptions-for-woocommerce')], // Corregido
-                ['value' => 'LIC', 'label' => __('Licencia de conducción', 'epayco-subscriptions-for-woocommerce')], // Corregido
-                ['value' => 'NIT', 'label' => __('(NIT) Número de identificación tributaria', 'epayco-subscriptions-for-woocommerce')], // Corregido
-                ['value' => 'TI', 'label' => __('Tarjeta de identidad', 'epayco-subscriptions-for-woocommerce')], // Corregido
-                ['value' => 'DNI', 'label' => __('Documento nacional de identificación', 'epayco-subscriptions-for-woocommerce')] // Corregido
-            ]
+            'options'     => $doc_types_options
         )
     );
-
 
     woocommerce_register_additional_checkout_field(
         array(
             'id'          => 'epayco/billing_dni',
-            'label'       => __('Ingrese el número de documento', 'epayco-subscriptions-for-woocommerce'),
+            'label'       => $label_dni,
             'location'    => 'contact',
             'type'        => 'text',
             'required'    => true,
@@ -507,6 +638,8 @@ add_action('woocommerce_checkout_update_order_meta', function ($order_id) {
     }
 });
 
+
+
 function epayco_enqueue_styles()
 {
     if (!function_exists('plugins_url') || !function_exists('wp_enqueue_style')) {
@@ -523,6 +656,13 @@ function epayco_enqueue_styles()
     wp_enqueue_style('epayco-animate', $plugin_url_base . 'animate.min.css', array(), '4.1.1');
     wp_enqueue_style('epayco-fontawesome', $plugin_url_base . 'fontawesome-all.css', array(), '5.15.4');
     wp_enqueue_style('epayco-bootstrap-slider', $plugin_url_base . 'bootstrap-slider.min.css', array(), '10.4.2');
+    // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- loading from Google Fonts, version intentionally omitted
+    wp_enqueue_style(
+        'epayco-google-fonts',
+        'https://fonts.googleapis.com/css2?family=Poppins&display=swap',
+        [],
+        '1.0.0'
+    );
     // wp_enqueue_style('epayco-style', $plugin_url . 'style.css', array(), '1.0');
     // wp_enqueue_style('epayco-general', $plugin_url . 'general.min.css', array(), '1.0');
     // wp_enqueue_style('epayco-card-style', $plugin_url . 'card-js.min.css', array(), '1.0');
@@ -532,15 +672,17 @@ add_action('wp_enqueue_scripts', 'epayco_enqueue_styles', 9999);
 
 
 // Enqueue the script properly in WordPress
-function enqueue_epayco_scripts()
+function EPAYCO_SFW_enqueue_epayco_scripts()
 {
     wp_enqueue_script('jquery'); // Usa la versión de WordPress
 }
-add_action('wp_enqueue_scripts', 'enqueue_epayco_scripts');
+add_action('wp_enqueue_scripts', 'EPAYCO_SFW_enqueue_epayco_scripts');
+
+
 
 
 // Enqueue the script properly in WordPress
-function enqueue_epayco_epaycojs_script()
+function EPAYCO_SFW_enqueue_epayco_epaycojs_script()
 {
     if (!function_exists('wp_enqueue_script') || !function_exists('esc_url')) {
         return; // Ensure WordPress functions are available
@@ -548,7 +690,30 @@ function enqueue_epayco_epaycojs_script()
     $epaycojs = plugins_url('assets/js/epayco.js', __FILE__); // Define the variable
     wp_enqueue_script('epayco-js', esc_url($epaycojs), array(), '1.0.0', true); // Set version to avoid caching issues
 }
-add_action('wp_enqueue_scripts', 'enqueue_epayco_epaycojs_script');
+add_action('wp_enqueue_scripts', 'EPAYCO_SFW_enqueue_epayco_epaycojs_script');
+
+// Enqueue ePayco checkout script for mobile and desktop
+function EPAYCO_SFW_enqueue_epayco_checkout_script()
+{
+    if (!function_exists('wp_enqueue_script') || !function_exists('esc_url')) {
+        return; // Ensure WordPress functions are available
+    }
+    $epaycocheckout = plugins_url('assets/js/epaycocheckout.js', __FILE__);
+    wp_enqueue_script('epayco-checkout-js', esc_url($epaycocheckout), array('jquery'), '1.0.0', true);
+}
+add_action('wp_enqueue_scripts', 'EPAYCO_SFW_enqueue_epayco_checkout_script');
+
+// Enqueue index.js for responsive design and modal management
+function EPAYCO_SFW_enqueue_epayco_index_script()
+{
+    if (!function_exists('wp_enqueue_script') || !function_exists('esc_url')) {
+        return; // Ensure WordPress functions are available
+    }
+    $indexjs = plugins_url('assets/js/index.js', __FILE__);
+    wp_enqueue_script('epayco-index-js', esc_url($indexjs), array('jquery'), '1.0.0', true);
+}
+add_action('wp_enqueue_scripts', 'EPAYCO_SFW_enqueue_epayco_index_script');
+
 
 add_filter('wp_get_attachment_image_src', function ($image, $attachment_id, $size, $icon) {
     if ($attachment_id === 0) {
@@ -609,3 +774,34 @@ function epayco_suscripcion_cron_job_deactivation()
     }
 }
 register_deactivation_hook(__FILE__, 'epayco_suscripcion_cron_job_deactivation');
+
+
+function EPAYCO_SFW_enqueue_purchase_detail_script()
+{
+    wp_register_script(
+        'epayco-script',
+        'https://cms-green.epayco.co/plugin/DetailPurchase.js',
+        array('jquery'),
+        '1.0',
+        true
+    );
+    wp_enqueue_script('epayco-script');
+
+    //error_log('ePayco DetailPurchase script enqueued on order page.');
+}
+
+// Enqueue script para ocultar campos de documento en todas las páginas
+function EPAYCO_SFW_enqueue_hide_document_fields_script()
+{
+    wp_enqueue_script(
+        'epayco-hide-doc-fields',
+        plugins_url('assets/js/hide-document-fields.js', __FILE__),
+        array(),
+        '1.0.0',
+        true
+    );
+}
+add_action('wp_enqueue_scripts', 'EPAYCO_SFW_enqueue_hide_document_fields_script');
+
+// Solo carga en la página de orden completada
+add_action('woocommerce_thankyou', 'EPAYCO_SFW_enqueue_purchase_detail_script');

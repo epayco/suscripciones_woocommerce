@@ -1,12 +1,12 @@
 === ePayco Subscriptions for WooCommerce ===
 Plugin Name: ePayco Subscriptions for WooCommerce
-Contributors: ePayco Team
+Contributors: epayco
 Donate link: https://epayco.com/
 Tags: e-commerce, checkout, epayco, subscriptions, recurring-payments
 Requires at least: 5.5
-Tested up to: 6.8
+Tested up to: 7.0
 Requires PHP: 8.2 
-Stable tag: 6.4.4
+Stable tag: 6.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -89,6 +89,8 @@ Yes, an SSL certificate is required to ensure secure transactions and protect cu
 = 6.4 =
 
 = 6.5 =
+
+= 6.6 =
 * Initial release of the ePayco Subscriptions plugin for WooCommerce.
 
 == Additional Info ==

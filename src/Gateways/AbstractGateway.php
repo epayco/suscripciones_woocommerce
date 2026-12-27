@@ -86,9 +86,17 @@ abstract class AbstractGateway extends WC_Payment_Gateway implements EpaycoSubsc
      */
     public function registerAdminScripts()
     {
+  
+        $wp_locale = get_locale();
+        $is_english = strpos($wp_locale, 'en') === 0;
+        
         $this->epaycosuscription->hooks->scripts->registerAdminScript(
             'wc_epaycosuscription_admin_components',
-            $this->epaycosuscription->helpers->url->getJsAsset('admin/ep-admin-configs')
+            $this->epaycosuscription->helpers->url->getJsAsset('admin/ep-admin-configs'),
+            array(
+                'locale' => $wp_locale,
+                'is_english' => $is_english
+            )
         );
 
         $this->epaycosuscription->hooks->scripts->registerAdminStyle(
@@ -116,12 +124,20 @@ abstract class AbstractGateway extends WC_Payment_Gateway implements EpaycoSubsc
     public function registerCheckoutScripts(): void
     {
         /*
+        // Get language (en or es only)
+        $locale = get_locale();
+        if (is_string($locale) && strpos($locale, '_') !== false) {
+            $parts = explode('_', $locale);
+            $locale = $parts[0];
+        }
+        $lang = ($locale === 'es') ? 'es' : 'en';
+        
         $this->epaycosuscription->hooks->scripts->registerCheckoutScript(
             'wc_epaycosubscription_checkout_components',
             $this->epaycosuscription->helpers->url->getJsAsset('checkouts/ep-plugins-components'),
             [
                 'ep_json_url' => EPS_PLUGIN_URL,
-                'lang' => substr(get_locale(), 0, 2)
+                'lang' => $lang
             ]
         );*/
     }
@@ -161,11 +177,11 @@ abstract class AbstractGateway extends WC_Payment_Gateway implements EpaycoSubsc
     /**
      * Receive gateway webhook notifications
      *
-     * @return void
+     * @return array
      */
-    public function webhook(): void
+    public function webhook(): array
     {
-
+        return [];
     }
 
     /**
@@ -202,7 +218,20 @@ abstract class AbstractGateway extends WC_Payment_Gateway implements EpaycoSubsc
             if(isset($dataError['data']['errors'])){
                 $message = $dataError['data']['errors'];
             }
-            
+        }
+        if(is_object($dataError)){
+            $message = $dataError->message ?? $error;
+            $errores_listados = [];
+            $errors = $dataError->data->errors ?? null;
+            if (is_array($errors)) {
+            foreach ($errors as $campo => $mensajes) {
+                foreach ((array) $mensajes as $msg) {
+                    $errores_listados[] = ucfirst($campo) . ': ' . $msg;
+                }
+            }
+            } elseif (is_string($errors)) {
+                $message = $errors;
+            }
         }
 
         $errorMessage = $message;

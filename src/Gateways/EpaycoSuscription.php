@@ -42,6 +42,8 @@ class EpaycoSuscription extends AbstractGateway
      */
     public const LOG_SOURCE = 'EpaycoSuscription_Gateway';
 
+    private const APIFY_BASE_URL = 'https://apify-green.epayco.co';
+
     // public $cron_data;
 
     protected EpaycoSdk\Epayco $epaycoSdk;
@@ -58,7 +60,8 @@ class EpaycoSuscription extends AbstractGateway
     {
         parent::__construct();
         $this->id        = self::ID;
-        $this->title     = $this->epaycosuscription->storeConfig->getGatewayTitle($this, 'epayco');
+        $this->icon      = 'https://multimedia.epayco.co/plugins-sdks/PaymentsCreditCards.svg';
+        $this->title     = $this->epaycosuscription->storeConfig->getGatewayTitle($this, __('Pay with ePayco', 'suscripciones_woocommerce'));
         $this->init_form_fields();
         $this->payment_scripts($this->id);
         $this->supports = [
@@ -68,25 +71,23 @@ class EpaycoSuscription extends AbstractGateway
             'subscription_cancellation',
             'multiple_subscriptions'
         ];
-        $this->description        = 'Pagos de suscripciónes con epayco';
-        $this->method_title       = 'Suscripciónes ePayco';
-        $this->method_description = 'Crea productos de suscripciónes para tus clientes';
+        $this->description        = __('Subscription payments with ePayco', 'suscripciones_woocommerce');
+        $this->method_title       = __('ePayco Subscriptions', 'suscripciones_woocommerce');
+        $this->method_description = __('Create subscription products for your customers', 'suscripciones_woocommerce');
 
         $this->epaycosuscription->hooks->gateway->registerUpdateOptions($this);
         $this->epaycosuscription->hooks->gateway->registerGatewayTitle($this);
         // Register thank you page renderer for this gateway
         $this->epaycosuscription->hooks->gateway->registerThankYouPage($this->id, [$this, 'renderThankYouPage']);
         $this->epaycosuscription->hooks->gateway->registerAvailablePaymentGateway();
-        $this->epaycosuscription->hooks->gateway->registerCustomBillingFieldOptions();
+        // $this->epaycosuscription->hooks->gateway->registerCustomBillingFieldOptions();
         $this->epaycosuscription->hooks->gateway->registerGatewayReceiptPage($this->id, [$this, 'receiptPage']);
         $this->epaycosuscription->hooks->checkout->registerReceipt($this->id, [$this, 'renderOrderForm']);
         $this->epaycosuscription->hooks->endpoints->registerApiEndpoint(self::WEBHOOK_API_NAME, [$this, 'webhook']);
         $this->epaycosuscription->hooks->endpoints->registerApiEndpoint(self::WEBHOOK_API_NAME_VALIDATION, [$this, 'validate_ePaycoSubscription_request']);
         $this->epaycosuscription->hooks->gateway->getAdminCredentiaslFields($this, 'ePaycoSubscription_credentials_validation');
 
-        $lang = \get_locale();
-        $lang = explode('_', $lang);
-        $lang = $lang[0];
+        // Language initialization is now handled by getLanguage() method
         // $this->cron_data = $this->get_option('cron_data');
         $this->custIdCliente =  $this->get_option('custIdCliente');
 
@@ -99,7 +100,7 @@ class EpaycoSuscription extends AbstractGateway
             [
                 "apiKey" => $this->get_option('apiKey'),
                 "privateKey" => $this->get_option('privateKey'),
-                "lenguage" => strtoupper($lang),
+                "lenguage" => strtoupper($this->getLanguage()),
                 "test" => (bool)$this->get_option('environment')
             ]
         );
@@ -108,6 +109,14 @@ class EpaycoSuscription extends AbstractGateway
         } else {
             $this->logger = null;
         }
+
+        // Prevenir que WooCommerce reduzca stock automáticamente se hace una sola vez en subscription_epayco_confirm()
+        add_filter('woocommerce_order_should_reduce_stock_levels', function ($should_reduce, $order) {
+            if ($order->get_payment_method() === self::ID) {
+                return false;
+            }
+            return $should_reduce;
+        }, 10, 2);
     }
 
     public function install()
@@ -154,106 +163,109 @@ class EpaycoSuscription extends AbstractGateway
 
         $this->form_fields = array(
             'enabled' => array(
-                'title' => __('Habilitar/Deshabilitar', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('Enable/Disable', 'suscripciones_woocommerce'),
                 'type' => 'checkbox',
-                'label' => __('Habilitar ePayco suscripción', 'epayco-subscriptions-for-woocommerce'),
+                'label' => __('Enable ePayco subscription', 'suscripciones_woocommerce'),
                 'default' => 'yes'
             ),
             'epayco_title' => array(
-                'title' => __('Titulo', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('Title', 'suscripciones_woocommerce'),
                 'type' => 'text',
-                'description' => __('Corresponde al titulo que los usuarios visualizan el chekout', 'epayco-subscriptions-for-woocommerce'),
-                'default' => __('Titulo', 'epayco-subscriptions-for-woocommerce'),
-                'desc_tip' => true,
+                'description' => __('This is the title that users see at checkout', 'suscripciones_woocommerce'),
+                'default' => __('Title', 'suscripciones_woocommerce'),
+                'desc_tip' => false,
             ),
             'shop_name' => array(
-                'title' => __('Nombre del comercio', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('Store Name', 'suscripciones_woocommerce'),
                 'type' => 'text',
-                'description' => __('Corresponde al nombre de la tienda que los usuarios visualizan en el checkout', 'epayco-subscriptions-for-woocommerce'),
-                'default' => __('Tienda de pruebas', 'epayco-subscriptions-for-woocommerce'),
-                'desc_tip' => true,
+                'description' => __('This is the store name that users see at checkout', 'suscripciones_woocommerce'),
+                'default' => __('Test Store', 'suscripciones_woocommerce'),
+                'desc_tip' => false,
             ),
             /*'shop_icon' => array(
-                'title' => __('Icono del comercio', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('Store Icon', 'suscripciones_woocommerce'),
                 'type' => 'text',
-                'description' => __('Corresponde al icono de la tienda que los usuarios visualizan en el checkout', 'epayco-subscriptions-for-woocommerce'),
-                'default' => __('', 'epayco-subscriptions-for-woocommerce'),
+                'description' => __('This is the store icon that users see at checkout', 'suscripciones_woocommerce'),
+                'default' => __('', 'suscripciones_woocommerce'),
                 'desc_tip' => true,
             ),*/
             'description' => array(
-                'title' => __('Descripción', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('Description', 'suscripciones_woocommerce'),
                 'type' => 'textarea',
-                'description' => __('Corresponde al descripción de la tienda que los usuarios visualizan en el checkout', 'epayco-subscriptions-for-woocommerce'),
-                'default' => __('Detalle de la suscripción ePayco', 'epayco-subscriptions-for-woocommerce'),
-                'desc_tip' => true,
+                'description' => __('This is the description of the store that users see at checkout', 'suscripciones_woocommerce'),
+                'default' => __('ePayco subscription details', 'suscripciones_woocommerce'),
+                'desc_tip' => false,
             ),
             'environment' => array(
-                'title' => __('Modo de pruebas', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('Test Mode', 'suscripciones_woocommerce'),
                 'type' => 'select',
                 'class' => 'wc-enhanced-select',
-                'description' => __('mode prueba/producción', 'epayco-subscriptions-for-woocommerce'),
-                'desc_tip' => true,
+                'description' => __('Test/Production mode', 'suscripciones_woocommerce'),
+                'desc_tip' => false,
                 'default' => true,
                 'options' => array(
-                    false => __('Produción', 'epayco-subscriptions-for-woocommerce'),
-                    true => __('Pruebas', 'epayco-subscriptions-for-woocommerce'),
+                    false => __('Production', 'suscripciones_woocommerce'),
+                    true => __('Test', 'suscripciones_woocommerce'),
                 ),
             ),
             'custIdCliente' => array(
-                'title' => __('P_CUST_ID_CLIENTE', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('P_CUST_ID_CLIENTE', 'suscripciones_woocommerce'),
                 'type' => 'text',
-                'description' => __('La encuentra en el panel de ePayco, integraciones, Llaves API', 'epayco-subscriptions-for-woocommerce'),
+                'description' => __('You can find it in the ePayco panel, integrations, API Keys', 'suscripciones_woocommerce'),
                 'default' => '',
-                'desc_tip' => true,
+                'desc_tip' => false,
                 'placeholder' => ''
             ),
             'pKey' => array(
-                'title' => __('P_KEY', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('P_KEY', 'suscripciones_woocommerce'),
                 'type' => 'text',
-                'description' => __('La encuentra en el panel de ePayco, integraciones, Llaves API', 'epayco-subscriptions-for-woocommerce'),
+                'description' => __('You can find it in the ePayco panel, integrations, API Keys', 'suscripciones_woocommerce'),
                 'default' => '',
-                'desc_tip' => true,
+                'desc_tip' => false,
                 'placeholder' => ''
             ),
             'apiKey' => array(
-                'title' => __('PUBLIC_KEY', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('PUBLIC_KEY', 'suscripciones_woocommerce'),
                 'type' => 'text',
-                'description' => __('La encuentra en el panel de ePayco, integraciones, Llaves API', 'epayco-subscriptions-for-woocommerce'),
+                'description' => __('You can find it in the ePayco panel, integrations, API Keys', 'suscripciones_woocommerce'),
                 'default' => '',
-                'desc_tip' => true,
+                'desc_tip' => false,
                 'placeholder' => ''
             ),
             'privateKey' => array(
-                'title' => __('PRIVATE_KEY', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('PRIVATE_KEY', 'suscripciones_woocommerce'),
                 'type' => 'text',
-                'description' => __('La encuentra en el panel de ePayco, integraciones, Llaves API', 'epayco-subscriptions-for-woocommerce'),
+                'description' => __('You can find it in the ePayco panel, integrations, API Keys', 'suscripciones_woocommerce'),
                 'default' => '',
-                'desc_tip' => true,
+                'desc_tip' => false,
                 'placeholder' => ''
             ),
             'epayco_endorder_state' => array(
-                'title' => __('Estado final del pedido', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('Final Order Status', 'suscripciones_woocommerce'),
                 'type' => 'select',
                 'css' => 'line-height: inherit',
-                'description' => __('Seleccione el estado del pedido que se aplicaría a la hora de aceptar y confirmar el pago de la orden', 'epayco-subscriptions-for-woocommerce'),
+                'description' => __('Select the order status to apply when accepting and confirming the order payment', 'suscripciones_woocommerce'),
                 'options' => array(
-                    'epayco-processing' => "ePayco Procesando Pago",
-                    "epayco-completed" => "ePayco Pago Completado",
-                    'processing' => "Procesando",
-                    "completed" => "Completado"
+                    'epayco-processing' => __('ePayco Processing Payment', 'suscripciones_woocommerce'),
+                    "epayco-completed" => __('ePayco Payment Completed', 'suscripciones_woocommerce'),
+                    'processing' => __('Processing', 'suscripciones_woocommerce'),
+                    "completed" => __('Completed', 'suscripciones_woocommerce')
                 ),
             ),
 
             'cron_interval_30' => array(
-                'title' => __('Actualiza automáticamente el estado de las suscripciones', 'epayco-subscriptions-for-woocommerce'),
+                'title' => __('Automatically update the status of subscriptions', 'suscripciones_woocommerce'),
                 'type' => 'checkbox',
-                'label' => __('30 segundos', 'epayco-subscriptions-for-woocommerce'),
+                'label' => __('30 seconds', 'suscripciones_woocommerce'),
+                'description' => __('Update subscription status every 30 seconds', 'suscripciones_woocommerce'),
+                'desc_tip' => false,
                 'default' => 'yes',
             ),
             'cron_interval_60' => array(
-                'title' => __('', 'epayco-subscriptions-for-woocommerce'),
                 'type' => 'checkbox',
-                'label' => __('60 segundos', 'epayco-subscriptions-for-woocommerce'),
+                'label' => __('60 seconds', 'suscripciones_woocommerce'),
+                'description' => __('Update subscription status every 60 seconds', 'suscripciones_woocommerce'),
+                'desc_tip' => false,
                 'default' => 'no',
             ),
 
@@ -273,18 +285,34 @@ class EpaycoSuscription extends AbstractGateway
         //$validation_url = add_query_arg('wc-api', get_class($this) . "Validation", $validation_url);
 ?>
         <div id="path_plugin" hidden>
-            <?php esc_html_e($path, 'text_domain'); ?>
+            <?php echo esc_attr($path); ?>
         </div>
         <div id="path_validate" hidden>
-            <?php esc_html_e($validation_url, 'text_domain'); ?>
+            <?php echo esc_attr($validation_url); ?>
         </div>
-        <img src="<?php echo EPAYCO_PLUGIN_SUSCRIPCIONES_URL . '/assets/images/iconoepayco2025.png' ?>">
+        <div id="validation_nonce" hidden>
+            <?php echo esc_attr(wp_create_nonce('epayco_subscription_nonce')); ?>
+        </div>
+        <div id="environment_mode" hidden>
+            <?php echo esc_attr($this->get_option('environment') ? 'test' : 'production'); ?>
+        </div>
+        <?php
+        $lang = $this->getLanguage();
+
+        $logo_url = ($lang === 'en')
+            ? EPAYCO_PLUGIN_SUSCRIPCIONES_URL . '/assets/images/logo-en-.png'
+            : EPAYCO_PLUGIN_SUSCRIPCIONES_URL . '/assets/images/iconoepayco2025.png';
+        ?>
+
+        <div style="margin-bottom: 20px; text-align: left;">
+            <img src="<?php echo esc_url($logo_url); ?>" alt="ePayco Logo" style="max-width: 290px;">
+        </div>
+
         <div style="color: #31708f; background-color: #d9edf7; border-color: #bce8f1; padding: 10px; border-radius: 5px;">
-            <h2><?php esc_html_e('ePayco Suscripciónes', 'epayco-subscriptions-for-woocommerce'); ?></h2><br>
-            Con este módulo, podrás aceptar pagos de suscripciones de forma segura a través de la plataforma ePayco.
-            <br>Cuando un cliente selecciona ePayco como método de pago, el estado del pedido cambiará a <strong>“ePayco Esperando Pago”</strong>.
-            <br>Una vez que el pago sea aceptado o rechazado, ePayco notificará automáticamente a tu tienda y el estado del pedido se <br>
-            actualizará en consecuencia.
+            <h2><?php esc_html_e('ePayco Subscriptions', 'suscripciones_woocommerce'); ?></h2><br>
+            <?php esc_html_e('With this module, you can safely accept subscription payments through the ePayco platform.', 'suscripciones_woocommerce'); ?>
+            <br><?php esc_html_e('When a customer selects ePayco as the payment method, the order status will change to ePayco Pending Payment.', 'suscripciones_woocommerce'); ?>
+            <br><?php esc_html_e('Once the payment is accepted or rejected, ePayco will automatically notify your store and the order status will be updated accordingly.', 'suscripciones_woocommerce'); ?>
             <br><br>
         </div>
         <table class="form-table">
@@ -294,16 +322,17 @@ class EpaycoSuscription extends AbstractGateway
                 ?>
                 <tr valign="top">
                     <th scope="row" class="titledesc">
-                        <label for="woocommerce_epayco_enabled"><?php esc_html_e('Validar llaves', 'epayco-subscriptions-for-woocommerce'); ?></label>
+                        <label for="woocommerce_epayco_enabled"><?php esc_html_e('Validate Keys', 'suscripciones_woocommerce'); ?></label>
                         <span hidden id="public_key">0</span>
                         <span hidden id="private_key">0</span>
                     <td class="forminp">
-                        <form method="post" action="#">
+                        <form method="post" action="#" id="validation-form">
+                            <?php wp_nonce_field('epayco_subscription_nonce', '_wpnonce'); ?>
                             <label for="woocommerce_epayco_enabled">
                             </label>
-                            <input type="button" id="validar" class="button-primary woocommerce-save-button validar" value="Validar">
+                            <input type="button" id="validar" class="button-primary woocommerce-save-button validar" value="<?php esc_html_e('Validate', 'suscripciones_woocommerce'); ?>">
                             <p class="description">
-                                <?php esc_html_e('Validación de llaves PUBLIC_KEY y PRIVATE_KEY', 'epayco-subscriptions-for-woocommerce'); ?>
+                                <?php esc_html_e('Validation of PUBLIC_KEY and PRIVATE_KEY', 'suscripciones_woocommerce'); ?>
                             </p>
                         </form>
                         <br>
@@ -311,10 +340,10 @@ class EpaycoSuscription extends AbstractGateway
                             <div class="modal-content">
                                 <span class="closeEpaycoModal" style="cursor: pointer;">&times;</span>
                                 <center>
-                                    <img id="epaycoModalImg" src="<?php echo $path . 'logo_warning.png' ?>">
+                                    <img id="epaycoModalImg" src="<?php echo esc_url($path . 'logo_warning.png'); ?>">
                                 </center>
-                                <p id="epaycoCredentialTittle"><strong><?php esc_html_e('Llaves de comercio inválidas', 'epayco-subscriptions-for-woocommerce'); ?></strong> </p>
-                                <p id="epaycoCredentialDescription"><?php esc_html_e('Las llaves Public Key, Private Key insertadas', 'epayco-subscriptions-for-woocommerce'); ?><br><?php esc_html_e('del comercio son inválidas.', 'epayco-subscriptions-for-woocommerce'); ?><br><?php esc_html_e('Consúltelas en el apartado de integraciones', 'epayco-subscriptions-for-woocommerce'); ?> <br><?php esc_html_e('Llaves API en su Dashboard ePayco.', 'epayco-subscriptions-for-woocommerce'); ?>,</p>
+                                <p id="epaycoCredentialTittle"><strong><?php esc_html_e('Invalid merchant keys', 'suscripciones_woocommerce'); ?></strong> </p>
+                                <p id="epaycoCredentialDescription"><?php esc_html_e('The Public Key and Private Key inserted', 'suscripciones_woocommerce'); ?><br><?php esc_html_e('from the merchant are invalid.', 'suscripciones_woocommerce'); ?><br><?php esc_html_e('Check them in the integrations section', 'suscripciones_woocommerce'); ?> <br><?php esc_html_e('API Keys in your ePayco Dashboard.', 'suscripciones_woocommerce'); ?>,</p>
                             </div>
                             <span class="loader"></span>
                         </div>
@@ -364,39 +393,62 @@ class EpaycoSuscription extends AbstractGateway
     /**
      * @param $validationData
      */
-    public function ePaycoSubscription_credentials_validation($validationData)
+    public function ePaycoSubscription_credentials_validation($validationData): void
     {
-        $username = sanitize_text_field($validationData['epayco_publickey']);
-        $password = sanitize_text_field($validationData['epayco_privatey']);
-        $response = wp_remote_post('https://apify-green.epayco.co/login', array(
-            'headers' => array(
-                'Authorization' => 'Basic ' . base64_encode($username . ':' . $password),
-            ),
-        ));
+        $publicKey = isset($validationData['epayco_publickey']) && is_scalar($validationData['epayco_publickey'])
+            ? trim(sanitize_text_field($validationData['epayco_publickey']))
+            : '';
+        $privateKey = isset($validationData['epayco_privatey']) && is_scalar($validationData['epayco_privatey'])
+            ? trim(sanitize_text_field($validationData['epayco_privatey']))
+            : '';
 
-
-        $data = json_decode(wp_remote_retrieve_body($response));
-        if ($data->token) {
-            $response = wp_remote_get("https://secure-green.payco.co/restpagos/validarllaves?public_key=" . trim($username));
-
-            if (is_wp_error($response)) {
-                error_log('ePayco validation: ' . $response->get_error_message());
-                if (class_exists('WC_Logger')) {
-                    $logger = wc_get_logger();
-                    $logger->info("checkout_error" . $response->get_error_message());
-                }
-                return wp_send_json("{success:false}");
-            }
-
-            $body = wp_remote_retrieve_body($response);
-            return wp_send_json($body);
-        } else {
-            if (class_exists('WC_Logger')) {
-                $logger = wc_get_logger();
-                $logger->info("checkout_error" . json_encode($data));
-            }
-            return wp_send_json("{success:false}");
+        if ('' === $publicKey || '' === $privateKey) {
+            wp_send_json([
+                'success' => false,
+                'error_code' => 'invalid_credentials',
+                'message' => __('Both public and private keys are required.', 'suscripciones_woocommerce'),
+            ]);
         }
+
+        $response = wp_remote_post(self::APIFY_BASE_URL . '/login', [
+            'headers' => [
+                'Authorization' => 'Basic ' . base64_encode($publicKey . ':' . $privateKey),
+                'Accept' => 'application/json',
+            ],
+            'timeout' => 15,
+        ]);
+
+        if (is_wp_error($response)) {
+            wp_send_json([
+                'success' => false,
+                'error_code' => 'connection_error',
+                'message' => __('Could not connect to ePayco to validate the keys.', 'suscripciones_woocommerce'),
+            ]);
+        }
+
+        $statusCode = (int) wp_remote_retrieve_response_code($response);
+        $loginData = json_decode(wp_remote_retrieve_body($response), true);
+
+        if (200 !== $statusCode || !is_array($loginData)) {
+            wp_send_json([
+                'success' => false,
+                'error_code' => 'connection_error',
+                'message' => __('Could not connect to ePayco to validate the keys.', 'suscripciones_woocommerce'),
+            ]);
+        }
+
+        if (empty($loginData['token']) || !is_string($loginData['token'])) {
+            wp_send_json([
+                'success' => false,
+                'error_code' => 'invalid_credentials',
+                'message' => __('The credentials are not valid.', 'suscripciones_woocommerce'),
+            ]);
+        }
+
+        wp_send_json([
+            'success' => true,
+            'message' => __('The credentials were validated successfully.', 'suscripciones_woocommerce'),
+        ]);
     }
 
     /**
@@ -449,31 +501,33 @@ class EpaycoSuscription extends AbstractGateway
             $json_input = json_decode($raw_input, true);
             $dataEpayco = $json_input['data'] ?? null;
         }
-        
+
         if (!is_null($dataEpayco)) {
             $decoded = base64_decode($dataEpayco, true);
+
             if ($decoded !== false && $decoded !== null) {
                 $fixed = mb_convert_encoding($decoded, 'UTF-8', 'ISO-8859-1');
                 $data = json_decode($fixed, true);
-                
-                $expiry = explode('/', $data['expiry']);
-                $data['exp_year'] = '20' . $expiry[1];
-                $data['exp_month'] = $expiry[0];
-                
+
+                if (isset($data['expiry']) && !isset($data['exp_month'])) {
+                    $expiry = explode('/', $data['expiry']);
+                    $data['exp_year'] = $expiry[1];
+                    $data['exp_month'] = $expiry[0];
+                }
                 // Limpiar y validar datos antes de enviar al SDK
                 $card_number = preg_replace('/\s+/', '', $data['number']); // Eliminar espacios
                 $card_year = str_pad($data['exp_year'], 4, '20', STR_PAD_LEFT); // Asegurar formato YYYY
                 $card_month = str_pad($data['exp_month'], 2, '0', STR_PAD_LEFT); // Asegurar formato MM
-                $card_cvc = $data['cvv'];
-
-                $token = $this->epaycoSdk->token->create(array(
+                $card_cvc = $data['cvv'] ?? $data['cvc'];
+                $tokenBody = array(
                     "card[number]" => $card_number,
                     "card[exp_year]" => $card_year,
                     "card[exp_month]" => $card_month,
                     "card[cvc]" => $card_cvc,
                     "hasCvv" => true //hasCvv: validar codigo de seguridad en la transacción
-                ));
-                
+                );
+
+                $token = $this->epaycoSdk->token->create($tokenBody);
                 // Log para debugging si es necesario
                 if (class_exists('WC_Logger')) {
                     $logger = wc_get_logger();
@@ -494,11 +548,12 @@ class EpaycoSuscription extends AbstractGateway
                 $logger->error("No se recibieron datos de ePayco", array('source' => 'epayco_subscription'));
             }
         }
-        
+
         return null;
     }
 
-    public function createCustomer($customerData, $token, $order_id){
+    public function createCustomer($customerData, $token, $order_id)
+    {
         $ePaycoCustomer = new Customer();
         return $ePaycoCustomer->createOrUpdateEpaycoCustomer($customerData, $token, $order_id);
     }
@@ -523,7 +578,7 @@ class EpaycoSuscription extends AbstractGateway
         $redirect_url = add_query_arg('order_id', $order_id, $redirect_url);
 
         $amount = $subscription->get_total();
-        $mountFloat = floatval($amount);
+        $mountFloat = number_format(floatval($amount), 2, '.', ',');
         $currency = get_woocommerce_currency();
         $descripcionParts = array();
         foreach ($subscription->get_items() as $product) {
@@ -539,10 +594,10 @@ class EpaycoSuscription extends AbstractGateway
         } else {
             $product_name = $descripcion;
         }
-        if (strlen($product_name) < 20) {
+        if (strlen($product_name) < 60) {
             $product_name_ = $descripcion;
         } else {
-            $resultado = substr($product_name, 0, 19);
+            $resultado = substr($product_name, 0, 60);
             $product_name_ = $resultado . "...";
         }
 
@@ -564,21 +619,19 @@ class EpaycoSuscription extends AbstractGateway
         $epaycocheckout =  plugins_url('assets/js/epaycocheckout.js', EPS_PLUGIN_FILE);
 
 
-        $lang = get_locale();
-        $lang = explode('_', $lang);
-        $lang = $lang[0];
+        $lang = $this->getLanguage(); // 'en' or 'es' only
 
-        $doc_number = get_post_meta($order->get_id(), '_epayco_billing_dni', true) != null ? get_post_meta($order->get_id(), '_epayco_billing_dni', true) : ($order->get_meta('_epayco_billing_dni') !== "" ? $order->get_meta('_epayco_billing_dni') : $order->get_meta('_billing_custom_field'));
-        $type_document = get_post_meta($order->get_id(), '_epayco_billing_type_document', true) != null ? get_post_meta($order->get_id(), '_epayco_billing_type_document', true) : ($order->get_meta('_epayco_billing_type_document') !== "" ? $order->get_meta('_epayco_billing_type_document') : "CC");
+
+
         $suscriptionDescription = (
             function_exists('mb_strlen')
-                ? (mb_strlen($product_name_) > 25 ? mb_substr($product_name_, 0, 25) . '...' : $product_name_)
-                : (strlen($product_name_) > 25 ? substr($product_name_, 0, 25) . '...' : $product_name_)
+            ? (mb_strlen($product_name_) > 25 ? mb_substr($product_name_, 0, 25) . '...' : $product_name_)
+            : (strlen($product_name_) > 25 ? substr($product_name_, 0, 25) . '...' : $product_name_)
         );
         $shop_name = (
             function_exists('mb_strlen')
-                ? (mb_strlen($this->get_option('shop_name')) > 25 ? mb_substr($this->get_option('shop_name'), 0, 25) . '...' : $this->get_option('shop_name'))
-                : (strlen($this->get_option('shop_name')) > 25 ? substr($this->get_option('shop_name'), 0, 25) . '...' : $product_name_)
+            ? (mb_strlen($this->get_option('shop_name')) > 25 ? mb_substr($this->get_option('shop_name'), 0, 25) . '...' : $this->get_option('shop_name'))
+            : (strlen($this->get_option('shop_name')) > 25 ? substr($this->get_option('shop_name'), 0, 25) . '...' : $product_name_)
         );
         $this->epaycosuscription->hooks->template->getWoocommerceTemplate(
             'public/checkout/subscription.php',
@@ -587,7 +640,7 @@ class EpaycoSuscription extends AbstractGateway
                 'invoice' => $order->get_order_number(),
                 'city' => $order_data['billing']['city'],
                 'address' => $order_data['billing']['address_1'],
-                'amount' => $amount,
+                'amount' => $mountFloat,
                 'epayco'  => 'epayco subscription',
                 'shop_name' => $shop_name,
                 'product_name_' => $suscriptionDescription,
@@ -616,19 +669,19 @@ class EpaycoSuscription extends AbstractGateway
     }
 
 
-    public function webhook(): void
+    public function webhook(): array
     {
         // Limpiar cualquier output previo
         try {
             ob_clean();
-            
+
             global $woocommerce;
             global $wpdb;
             if (!isset($_REQUEST['_wpnonce']) || !\wp_verify_nonce(\sanitize_text_field(\wp_unslash($_REQUEST['_wpnonce'])), 'epayco_subscription_action')) {
                 if (!function_exists('wp_die') || !function_exists('__')) {
                     require_once ABSPATH . 'wp-includes/pluggable.php';
                 }
-                // \wp_die(esc_html__('Nonce verification failed', 'epayco-subscriptions-for-woocommerce'));
+                // \wp_die(esc_html__('Nonce verification failed', 'suscripciones_woocommerce'));
             }
             //obtiene los datos de la orden y la suscripcion desde los parametros recibidos
             $params = $_REQUEST;
@@ -651,30 +704,92 @@ class EpaycoSuscription extends AbstractGateway
             $subscriptions = $this->getWooCommerceSubscriptionFromOrderId($order_id);
             // subscription_id = $subscriptions[0]->get_id() ?? 0;
             // $subscription = wcs_get_subscription($subscription_id);
-            $token = isset($params['epaycoToken']) ? sanitize_text_field(wp_unslash($params['epaycoToken'])) : '';   
+            $token = isset($params['epaycoToken']) ? sanitize_text_field(wp_unslash($params['epaycoToken'])) : '';
+
+            // Si no hay epaycoToken pero SÍ hay datos crudos de tarjeta, procesar directamente
+            if (empty($token) && isset($params['card-number2'])) {
+
+                $cardData = [
+                    'number' => sanitize_text_field(wp_unslash($params['card-number2'])),
+                    'exp_month' => sanitize_text_field(wp_unslash($params['month'] ?? '')),
+                    'exp_year' => sanitize_text_field(wp_unslash($params['year'] ?? '')),
+                    'cvc' => sanitize_text_field(wp_unslash($params['cvc'] ?? ''))
+                ];
+
+
+                $tokenBody = [
+                    "card[number]" => preg_replace('/\s+/', '', $cardData['number']),
+                    "card[exp_year]" => str_pad($cardData['exp_year'], 4, '20', STR_PAD_LEFT),
+                    "card[exp_month]" => str_pad($cardData['exp_month'], 2, '0', STR_PAD_LEFT),
+                    "card[cvc]" => $cardData['cvc'],
+                    "hasCvv" => true
+                ];
+
+
+                try {
+                    $token = $this->epaycoSdk->token->create($tokenBody);
+                } catch (Exception $e) {
+                    if (defined('WP_DEBUG') && WP_DEBUG) {
+                        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                        error_log("DEBUG: Error creando token: " . $e->getMessage());
+                    }
+                    $token = null;
+                }
+            } else {
+                $token = $this->createToken($token);
+            }
+
+            $token = is_string($token) ? json_decode($token) : $token;
+            if (!$token || !$token->status) {
+                $error = $this->errorMessages($token);
+                wc_add_notice($error, 'error');
+                $redirect_url = isset($order) && is_object($order) ? $order->get_checkout_payment_url(true) : wc_get_checkout_url();
+                wp_safe_redirect($redirect_url);
+                exit;
+                header('Content-Type: application/json');
+                $return = [
+                    'success' => false,
+                    'result'   => 'error',
+                    'message' =>  $error,
+                    'url' => $redirect_url,
+                ];
+                //echo json_encode( $return);
+                //exit;
+                return $return;
+            }
+
             $customerName =  $params['name'] ?? '';
             $customerData = $this->paramsBilling($subscriptions, $order, $customerName);
-            $customerData['token_card'] = $token;
-            
+            $customerData['token_card'] = $token->id;
             $cache_key = "epayco_customer_{$this->custIdCliente}_{$customerData['email']}";
             $customerGetData = wp_cache_get($cache_key, 'epayco');
             $ePaycoCustomer = new Customer();
-            $customer_id = $this->createCustomer($customerData, $token, $order_id);
-
-            if (is_null($customer_id) ) {
+            $customer_id = $this->createCustomer($customerData, $token->id, $order_id);
+            if (is_null($customer_id)) {
                 $customer = $ePaycoCustomer->customerCreate($customerData);
                 if ($customer->data->status == 'error' || !$customer->status) {
                     if (class_exists('WC_Logger')) {
-
                         $logger->info("customerCreate: " . json_encode($customer));
                     }
                     $customerJson = json_decode(json_encode($customer), true);
                     $dataError = $customerJson;
-                    $error = isset($dataError['message']) ? $dataError['message'] : (isset($dataError["message"]) ? $dataError["message"] : __('El token no se puede asociar al cliente, verifique que: el token existe, el cliente no esté asociado y que el token no este asociado a otro cliente.', 'epayco-subscriptions-for-woocommerce'));
+                    $error = isset($dataError['message']) ? $dataError['message'] : (isset($dataError["message"]) ? $dataError["message"] : __('El token no se puede asociar al cliente, verifique que: el token existe, el cliente no esté asociado y que el token no este asociado a otro cliente.', 'suscripciones_woocommerce'));
                     wc_add_notice($error, 'error');
-                    wp_redirect(wc_get_checkout_url());
+                    $redirect_url = isset($order) && is_object($order) ? $order->get_checkout_payment_url(true) : wc_get_checkout_url();
+                    wp_safe_redirect($redirect_url);
                     exit;
+                    header('Content-Type: application/json');
+                    $return = [
+                        'success' => false,
+                        'result'   => 'error',
+                        'message' =>  $error,
+                        'url' => $redirect_url,
+                    ];
+                    //echo json_encode($return);
+                    //exit;
+                    //return $return;
                 } else {
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
                     $inserCustomer = $wpdb->insert(
                         $table_name_setings,
                         [
@@ -685,12 +800,21 @@ class EpaycoSuscription extends AbstractGateway
                         ]
                     );
                     if (!$inserCustomer) {
-                        $error_message = __('No se insertó el registro del cliente en la base de datos.', 'epayco-subscriptions-for-woocommerce');
+                        $error_message = __('No se insertó el registro del cliente en la base de datos.', 'suscripciones_woocommerce');
                         wc_add_notice($error_message, 'error');
-                        // Redirigir al mismo receipt page para permitir reintentar el pago sin recargar el checkout
                         $redirect_url = $order->get_checkout_payment_url(true);
                         wp_safe_redirect($redirect_url);
                         exit;
+                        header('Content-Type: application/json');
+                        $return = [
+                            'success' => false,
+                            'result'   => 'error',
+                            'message' =>  $error_message,
+                            'url' => $redirect_url,
+                        ];
+                        // echo json_encode($return);
+                        // exit;
+                        // return $return;
                     }
                     if (class_exists('WC_Logger')) {
                         $logger->info("Error : 'No se inserto el registro del cliente en la base de datos.'");
@@ -710,61 +834,78 @@ class EpaycoSuscription extends AbstractGateway
             } else {
                 $validatePlan_ = $this->validatePlan(false, $order_id, $plans, $subscriptions, $customerData, $confirm_url, $order, true, false, $getPlans);
             }
-            
-            $response_status = $validatePlan_;
-            
-            if (!$response_status['success']) {
-                // Error en el procesamiento - devolver JSON para AJAX
-                $redirect_url = '';
-                if (version_compare(WOOCOMMERCE_VERSION, '2.1', '>=')) {
-                    $redirect_url = add_query_arg('order-pay', $order->get_id(), add_query_arg('key', $order->order_key, get_permalink(woocommerce_get_page_id('pay'))));
-                } else {
-                    $redirect_url = add_query_arg('order', $order->get_id(), add_query_arg('key', $order->order_key, get_permalink(woocommerce_get_page_id('pay'))));
-                }
-                
-                wc_add_notice($response_status['message'], 'error');
-                // Redirigir al mismo receipt page para permitir reintentar el pago sin recargar el checkout
-                $redirect_url = $order->get_checkout_payment_url(true);
+
+            $return = $validatePlan_;
+
+
+            if (isset($return['success']) && $return['success'] == false) {
+                wc_add_notice($return['message'], 'error');
+                $redirect_url = isset($order) && is_object($order) ? $order->get_checkout_payment_url(true) : wc_get_checkout_url();
                 wp_safe_redirect($redirect_url);
                 exit;
-            } else {
-                // Éxito - limpiar carrito y preparar redirección
-                WC()->cart->empty_cart();
-                $arguments = array();
-                $arguments['ref_payco'] = $response_status['ref_payco'];
-                $redirect_url = $response_status['url'];
-                $redirect_url = $order->get_checkout_order_received_url();
-                $redirect_url = add_query_arg($arguments, $redirect_url);
-                
-                wp_safe_redirect($redirect_url);
             }
-            wc_add_notice('Error inesperado en el procesamiento', 'error');
-            // Redirigir al mismo receipt page para permitir reintentar el pago sin recargar el checkout
-            //$redirect_url = $order->get_checkout_payment_url(true);
-            wp_safe_redirect($redirect_url);
-            exit;
         } catch (Exception $exception) {
             if (class_exists('WC_Logger')) {
                 $logger = wc_get_logger();
                 $logger->info("Error : " . $exception->getMessage());
             }
             wc_add_notice($exception->getMessage(), 'error');
-            // Redirigir al mismo receipt page para permitir reintentar el pago sin recargar el checkout
+            header('Content-Type: application/json');
             $redirect_url = $order->get_checkout_payment_url(true);
-            wp_safe_redirect($redirect_url);
-            exit;
+            $return = [
+                'success' => false,
+                'result'   => 'error',
+                'message' =>  $exception->getMessage(),
+                'url' => $redirect_url,
+            ];
         }
+        //echo json_encode($return);
+        //exit;
+        //return $return;
+        wp_safe_redirect($return['url']);
+        exit;
     }
 
     public function validate_ePaycoSubscription_request(): void
     {
         @ob_clean();
-        if (! empty($_REQUEST)) {
-            header('HTTP/1.1 200 OK');
-            do_action("ePaycoSubscription_init_validation", $_REQUEST);
-        } else {
-            wp_die('Do not access this page directly (ePayco)');
+
+        if (! empty($_POST)) {
+            $validationData = wp_unslash($_POST);
+            $nonce = isset($validationData['_wpnonce']) && is_string($validationData['_wpnonce'])
+                ? sanitize_text_field($validationData['_wpnonce'])
+                : '';
+
+            if (! wp_verify_nonce($nonce, 'epayco_subscription_nonce')) {
+                wp_send_json([
+                    'success' => false,
+                    'error_code' => 'request_error',
+                    'message' => __('The validation request could not be verified.', 'suscripciones_woocommerce'),
+                ]);
+            }
+
+            $publicKey = isset($validationData['epayco_publickey']) && is_scalar($validationData['epayco_publickey'])
+                ? sanitize_text_field($validationData['epayco_publickey'])
+                : '';
+            $privateKey = isset($validationData['epayco_privatey']) && is_scalar($validationData['epayco_privatey'])
+                ? sanitize_text_field($validationData['epayco_privatey'])
+                : '';
+
+            if ('' === $publicKey || '' === $privateKey) {
+                wp_send_json([
+                    'success' => false,
+                    'error_code' => 'invalid_credentials',
+                    'message' => __('Both public and private keys are required.', 'suscripciones_woocommerce'),
+                ]);
+            }
+
+            $validationData['epayco_publickey'] = $publicKey;
+            $validationData['epayco_privatey'] = $privateKey;
+            do_action('ePaycoSubscription_init_validation', $validationData);
+            return;
         }
+
+        wp_die('Do not access this page directly (ePayco)');
     }
 
     public function customerCreate(array $data)
@@ -778,7 +919,7 @@ class EpaycoSuscription extends AbstractGateway
                 [
                     "token_card" => $data['token_card'],
                     "name" => $data['name'],
-                    "last_name" => $data['last_name'], // Este parámetro es opcional según tu ejemplo
+                    "last_name" => $data['last_name'],
                     "email" => $data['email'],
                     "phone" => $data['phone'],
                     "cell_phone" => $data['phone'],
@@ -795,8 +936,8 @@ class EpaycoSuscription extends AbstractGateway
                 $logger->info("customerCreate" . $exception->getMessage());
                 $logger->info("Error : " . $exception->getMessage());
             }
-            // No usar echo aquí ya que interfiere con JSON response
-            throw $exception; // Re-lanzar para manejo superior
+
+            throw $exception;
         }
 
         return $customer;
@@ -910,10 +1051,10 @@ class EpaycoSuscription extends AbstractGateway
         if (class_exists('WC_Logger')) {
             $logger = wc_get_logger();
         }
-        
+
         if ($create) {
             $newPLan = $this->plansCreate($plans);
-            
+
             if ($newPLan->status) {
                 $getPlans_ = $this->getPlans($plans);
 
@@ -959,7 +1100,7 @@ class EpaycoSuscription extends AbstractGateway
                             }
                         }
                     }
-                    $message = isset($newPLan->message) ? $newPLan->message : (isset($newPLan["message"]) ? $newPLan["message"] : __('El identificador del plan ya está en uso para este comercio. Por favor, elija un nombre diferente para el plan.', 'epayco-subscriptions-for-woocommerce'));
+                    $message = isset($newPLan->message) ? $newPLan->message : (isset($newPLan["message"]) ? $newPLan["message"] : __('El identificador del plan ya está en uso para este comercio. Por favor, elija un nombre diferente para el plan.', 'suscripciones_woocommerce'));
                 }
 
 
@@ -999,7 +1140,7 @@ class EpaycoSuscription extends AbstractGateway
         $plan_amount_epayco = $getPlans->plan->amount;
         $plan_id_epayco = $getPlans->plan->id_plan;
         $plan_currency_epayco = $getPlans->plan->currency;
-        
+
         if ($plan_id_cart == $plan_id_epayco) {
 
             try {
@@ -1037,10 +1178,13 @@ class EpaycoSuscription extends AbstractGateway
 
             return $this->process_payment_epayco($plans, $customer, $confirm_url, $subscriptions, $order);
         }
-        error_log("validateNewPlanData: Error" . json_encode($subsCreated));
+        if (defined('WP_DEBUG') && WP_DEBUG) {
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            error_log("validateNewPlanData: Error" . json_encode($subsCreated));
+        }
         return [
             "success" => false,
-            "message" => __('Error al actualizar el plan en ePayco, por favor intente de nuevo.', 'epayco-subscriptions-for-woocommerce')
+            "message" => __('Error al actualizar el plan en ePayco, por favor intente de nuevo.', 'suscripciones_woocommerce')
         ];
     }
 
@@ -1069,7 +1213,7 @@ class EpaycoSuscription extends AbstractGateway
                         "planLink" => isset($plan['planLink']) ? $plan['planLink'] : "https://github.com/epayco",
                         "greetMessage" => isset($plan['greetMessage']) ? $plan['greetMessage'] : "",
                         "linkExpirationDate" => isset($plan['linkExpirationDate']) ? $plan['linkExpirationDate'] : "",
-                        "subscriptionLimit" => isset($plan['subscriptionLimit']) ? $plan['subscriptionLimit'] : 10,
+                        "subscriptionLimit" => isset($plan['subscriptionLimit']) ? $plan['subscriptionLimit'] : 1000,
                         "imgUrl" => isset($plan['imgUrl']) ? $plan['imgUrl'] : "https://epayco.com/wp-content/uploads/2023/04/logo-blanco.svg",
                         // "discountValue" => isset($plan['discountValue']) ? $plan['discountValue'] : 5000,
                         // "discountPercentage" => isset($plan['discountPercentage']) ? $plan['discountPercentage'] : 19,
@@ -1115,7 +1259,7 @@ class EpaycoSuscription extends AbstractGateway
                     "method_confirmation" => "POST"
                 ];
                 $suscriptioncreted = $this->epaycoSdk->subscriptions->create($suscriptionBody);
-                
+
                 return $suscriptioncreted;
             } catch (Exception $exception) {
                 if (class_exists('WC_Logger')) {
@@ -1154,7 +1298,8 @@ class EpaycoSuscription extends AbstractGateway
                         "phone" => $customer['phone'],
                         "cell_phone" => $customer['phone'],
                         "ip" => $this->getIP(),
-                        "idSubscription" => $epayco_subscription_id
+                        "idSubscription" => $epayco_subscription_id,
+                        "extras_epayco" => ["extra5" => "P64"],
                     ]
                 );
             } catch (Exception $exception) {
@@ -1165,9 +1310,9 @@ class EpaycoSuscription extends AbstractGateway
                 throw $exception; // Re-lanzar para manejo superior
             }
         }
-        if (class_exists('WC_Logger')) {
-            $logger->info("subscriptionCharge : " . json_encode($subs));
-        }
+        // if (class_exists('WC_Logger')) {
+        //     $logger->info("subscriptionCharge : " . json_encode($subs));
+        // }
         return $subs;
     }
 
@@ -1212,13 +1357,19 @@ class EpaycoSuscription extends AbstractGateway
     {
         try {
             $result = $this->epaycoSdk->subscriptions->cancel($subscription_id);
-            error_log("ePayco cancel result: " . print_r($result, true));
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log, WordPress.PHP.DevelopmentFunctions.error_log_print_r
+                error_log("ePayco cancel result: " . print_r($result, true));
+            }
         } catch (Exception $exception) {
             if (class_exists('WC_Logger')) {
                 $logger = wc_get_logger();
                 $logger->info("Error al cancelar la suscripción $subscription_id: " . $exception->getMessage());
             }
-            error_log("Error al cancelar la suscripción $subscription_id: " . $exception->getMessage());
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                error_log("Error al cancelar la suscripción $subscription_id: " . $exception->getMessage());
+            }
             if (class_exists('WC_Logger')) {
                 $logger = wc_get_logger();
                 $logger->info("Error al cancelar la suscripción $subscription_id: " . $exception->getMessage());
@@ -1285,7 +1436,7 @@ class EpaycoSuscription extends AbstractGateway
         $subscription = end($subscriptions);
         if ($subscription) {
             $doc_number = get_post_meta($order->get_id(), '_epayco_billing_dni', true) != null ? get_post_meta($order->get_id(), '_epayco_billing_dni', true)  : ($order->get_meta('_epayco_billing_dni') !== "" ? $order->get_meta('_epayco_billing_dni') :  $order->get_meta('_billing_custom_field'));
-            $type_document = get_post_meta($order->get_id(), '_epayco_billing_type_document', true) != null ? get_post_meta($order->get_id(), '_epayco_billing_type_document', true) : ($order->get_meta('_epayco_billing_type_document') !== "" ? $order->get_meta('_epayco_billing_type_document')  : "CC");
+            $type_document = get_post_meta($order->get_id(), '_epayco_billing_type_document', true) != null ? get_post_meta($order->get_id(), '_epayco_billing_type_document', true) : ($order->get_meta('_epayco_billing_type_document') !== "" ? $order->get_meta('_epayco_billing_type_document')  : "Documento no encontrado");
 
             // Mejorar captura de nombre y apellido
             $fullName = trim((string) ($customerName ?? ''));
@@ -1321,7 +1472,7 @@ class EpaycoSuscription extends AbstractGateway
                 'redirect' => add_query_arg('order-pay', $order->id, add_query_arg('key', $order->order_key, get_permalink(woocommerce_get_page_id('pay'))))
             );
             wc_add_notice('EL producto que intenta pagar no es permitido', 'error');
-            wp_redirect($redirect["redirect"]);
+            wp_safe_redirect($redirect["redirect"]);
             die();
         }
     }
@@ -1337,7 +1488,7 @@ class EpaycoSuscription extends AbstractGateway
             $subtotal = $total - $tax;
             if ($subtotal > 0 && $tax > 0) {
                 $tax_percentage = ($tax / $subtotal) * 100;
-                $tax_percentage = intval($tax_percentage); // Redondear a 2 decimales
+                $tax_percentage = intval($tax_percentage);
             } else {
                 $tax_percentage = 0;
             }
@@ -1481,7 +1632,7 @@ class EpaycoSuscription extends AbstractGateway
     {
         global $wpdb;
         $table_subscription_epayco = $wpdb->prefix . 'epayco_subscription';
-        
+
         // Inicializar logger
         $logger = null;
         if (class_exists('WC_Logger')) {
@@ -1502,44 +1653,40 @@ class EpaycoSuscription extends AbstractGateway
 
             $sub = $subscriptionsStatus[$count];
             $data = count(get_object_vars($sub));
-            
-            if ($data < 10 || ( isset($sub->status) ? $sub->status == 'active' : false)) {
-                
+
+            if ($data < 10 || (isset($sub->status) ? $sub->status == 'active' : false)) {
+
                 $isTestTransaction = (bool)$this->get_option('environment') == true ? "yes" : "no";
                 update_option('epayco_order_status', $isTestTransaction);
                 $isTestMode = get_option('epayco_order_status') == "yes" ? "true" : "false";
 
                 if ($isTestMode == "true") {
-                    $message = 'Pago pendiente de aprobación Prueba';
+                    $message = __('Pending payment approval test', 'suscripciones_woocommerce');
                     $orderStatus = "epayco_on_hold";
-                    if ($current_state != "epayco_on_hold" || $current_state == "pending") {
-                        $this->restore_order_stock($order->id, '+');
-                    }
                 } else {
-                    $message = 'Pago pendiente de aprobación';
+                    $message = __('Pending payment approval', 'suscripciones_woocommerce');
                     $orderStatus = "epayco-on-hold";
-                    if ($current_state != "epayco-on-hold" || $current_state == "pending") {
-                        // $this->restore_order_stock($order->id, '+');
-                    }
                 }
-                
-               // $order->update_status($orderStatus);
-               $is_payment_approved = (
-                    $sub->data->cod_respuesta === '1' || 
-                    intval($sub->data->cod_respuesta) === 1 || 
+
+                // $order->update_status($orderStatus);
+                $is_payment_approved = (
+                    $sub->data->cod_respuesta === '1' ||
+                    intval($sub->data->cod_respuesta) === 1 ||
                     $sub->data->cod_respuesta === '1' ||
                     (isset($sub->data->estado) && strtolower($sub->data->estado) === 'aceptada')
                 );
 
                 $is_payment_pending = (
-                    intval($sub->data->cod_respuesta) === 3 || 
+                    intval($sub->data->cod_respuesta) === 3 ||
                     $sub->data->cod_respuesta === '3' ||
                     (isset($sub->data->estado) && strtolower($sub->data->estado) === 'pendiente')
                 );
 
-                if($is_payment_pending || $is_payment_approved){
-                    $order->update_status('on-hold');
-                }else{
+                if ($is_payment_pending) {
+                    $order->update_status($orderStatus);  // Usar el estado customizado (epayco_on_hold o epayco-on-hold)
+                } elseif ($is_payment_approved) {
+                    // El estado se actualizará más abajo después de pagar completamente
+                } else {
                     $messageStatus['ref_payco'] = array_merge($messageStatus['ref_payco'], [$sub->data->ref_payco]);
                     $messageStatus['orderStatus'] = array_merge($messageStatus['orderStatus'], [$sub->data->estado]);
                     $messageStatus['message'] = array_merge($messageStatus['message'], ["estado: {$sub->data->respuesta}"]);
@@ -1549,7 +1696,7 @@ class EpaycoSuscription extends AbstractGateway
                 }
                 if (isset($sub->data->cod_respuesta) && $is_payment_approved) {
                     if ($isTestMode == "true") {
-                        $message = 'Pago exitoso Prueba';
+                        $message = __('Successful payment test', 'suscripciones_woocommerce');
                         switch ($this->get_option('epayco_endorder_state')) {
                             case 'epayco-processing': {
                                     $orderStatus = 'epayco_processing';
@@ -1573,9 +1720,9 @@ class EpaycoSuscription extends AbstractGateway
                                 break;
                         }
                     } else {
-                        $message = 'Pago exitoso';
+                        $message = __('Successful payment', 'suscripciones_woocommerce');
                         $orderStatus = $this->get_option('epayco_endorder_state');
-                        
+
                         // Fallback si la configuración no retorna nada
                         if (empty($orderStatus)) {
                             $orderStatus = 'processing';
@@ -1584,7 +1731,7 @@ class EpaycoSuscription extends AbstractGateway
                     $orderStatus = 'processing';
                     $order->update_status($orderStatus);
                 }
-                
+
                 $order->add_order_note($message);
 
                 $subscription->update_status('active');
@@ -1599,20 +1746,22 @@ class EpaycoSuscription extends AbstractGateway
 
                 // Validar si el pago fue exitoso: cod_respuesta "00" = aprobado, o cod_respuesta 1, o status/success true
                 $is_payment_approved = (
-                    $sub->data->cod_respuesta === '1' || 
-                    intval($sub->data->cod_respuesta) === 1 || 
+                    $sub->data->cod_respuesta === '1' ||
+                    intval($sub->data->cod_respuesta) === 1 ||
                     $sub->data->cod_respuesta === '1' ||
                     (isset($sub->data->estado) && strtolower($sub->data->estado) === 'aceptada')
                 );
                 $is_payment_pending = (
-                    intval($sub->data->cod_respuesta) === 3 || 
+                    intval($sub->data->cod_respuesta) === 3 ||
                     $sub->data->cod_respuesta === '3' ||
                     (isset($sub->data->estado) && strtolower($sub->data->estado) === 'pendiente')
                 );
 
-                if($is_payment_pending || $is_payment_approved){
-                    $order->update_status('on-hold');
-                }else{
+                if ($is_payment_pending) {
+                    $order->update_status($orderStatus);  // Usar el estado customizado (epayco_on_hold o epayco-on-hold)
+                } elseif ($is_payment_approved) {
+                    // El estado se actualizará más abajo después de pagar completamente
+                } else {
                     $messageStatus['ref_payco'] = array_merge($messageStatus['ref_payco'], [$sub->data->ref_payco]);
                     $messageStatus['orderStatus'] = array_merge($messageStatus['orderStatus'], [$sub->data->estado]);
                     $messageStatus['message'] = array_merge($messageStatus['message'], ["estado: {$sub->data->respuesta}"]);
@@ -1622,10 +1771,10 @@ class EpaycoSuscription extends AbstractGateway
                 }
 
                 if (isset($sub->data->cod_respuesta) && $is_payment_approved) {
-                 
-                    
+
+
                     if ($isTestMode == "true") {
-                        $message = 'Pago exitoso Prueba';
+                        $message = __('Successful payment test', 'suscripciones_woocommerce');
                         switch ($this->get_option('epayco_endorder_state')) {
                             case 'epayco-processing': {
                                     $orderStatus = 'epayco_processing';
@@ -1649,9 +1798,9 @@ class EpaycoSuscription extends AbstractGateway
                                 break;
                         }
                     } else {
-                        $message = 'Pago exitoso';
+                        $message = __('Successful payment', 'suscripciones_woocommerce');
                         $orderStatus = $this->get_option('epayco_endorder_state');
-                        
+
                         // Fallback si la configuración no retorna nada
                         if (empty($orderStatus)) {
                             $orderStatus = 'processing';
@@ -1668,11 +1817,11 @@ class EpaycoSuscription extends AbstractGateway
                     // Validar que subscription y ref_payco existan
                     $subscription_id = isset($sub->subscription->_id) ? esc_html($sub->subscription->_id) : $subscription->get_id();
                     $ref_payco = isset($sub->data->ref_payco) ? esc_html($sub->data->ref_payco) : 'N/A';
-                    
+
                     $note = sprintf(
 
                         /* translators: %1$s será reemplazado con el ID de la suscripción y %2$s con la referencia de pago */
-                        esc_html__('Successful subscription (subscription ID: %1$s), reference (%2$s)', 'epayco-subscriptions-for-woocommerce'),
+                        esc_html__('Successful subscription (subscription ID: %1$s), reference (%2$s)', 'suscripciones_woocommerce'),
                         $subscription_id,
                         $ref_payco
                     );
@@ -1681,24 +1830,24 @@ class EpaycoSuscription extends AbstractGateway
                     $messageStatus['ref_payco'] = array_merge($messageStatus['ref_payco'], [$sub->data->ref_payco]);
                     $messageStatus['orderStatus'] = array_merge($messageStatus['orderStatus'], [$sub->data->estado]);
                     $messageStatus['date'] = array_merge($messageStatus['date'], [current_time('Y-m-d H:i:s')]);
-                    $subscription->update_status('active'); // Asegurar que la suscripción se marque como activa
+                    $subscription->update_status('active');
                     $subscription->payment_complete();
-                    
-                    if ($logger !== null) {
-                        $logger->info("✅ Orden y suscripción actualizadas correctamente - Order ID: " . $order->get_id());
-                    }
+
+                    // if ($logger !== null) {
+                    //     $logger->info("✅ Orden y suscripción actualizadas correctamente - Order ID: " . $order->get_id());
+                    // }
                     // $this->restore_order_stock($order->get_id(), "-");
 
 
                 } elseif (isset($sub->data->cod_respuesta) && (intval($sub->data->cod_respuesta) === 3 || $sub->data->cod_respuesta === '3')) {
                     if ($isTestMode == "true") {
-                        $message = 'Pago pendiente de aprobación Prueba';
+                        $message = __('Pending payment approval test', 'suscripciones_woocommerce');
                         $orderStatus = "epayco_on_hold";
                         if ($current_state != "epayco_on_hold") {
                             $this->restore_order_stock($order->get_id(), "+");
                         }
                     } else {
-                        $message = 'Pago pendiente de aprobación';
+                        $message = __('Pending payment approval', 'suscripciones_woocommerce');
                         $orderStatus = "epayco-on-hold";
                         if ($current_state != "epayco_on_hold") {
                             $this->restore_order_stock($order->get_id(), "+");
@@ -1719,7 +1868,7 @@ class EpaycoSuscription extends AbstractGateway
                     );
                 }
             }
-            
+
             $messageStatus['ref_payco'] = array_merge($messageStatus['ref_payco'], [$sub->data->ref_payco]);
             $messageStatus['orderStatus'] = array_merge($messageStatus['orderStatus'], [$sub->data->estado]);
             $messageStatus['date'] = array_merge($messageStatus['date'], [current_time('Y-m-d H:i:s')]);
@@ -1736,7 +1885,7 @@ class EpaycoSuscription extends AbstractGateway
             update_post_meta($order->get_id(), 'id_client', $customerId);
             update_post_meta($order->get_id(), 'plan_id', $planId);
         }
-    
+
         return $messageStatus;
     }
 
@@ -1813,10 +1962,11 @@ class EpaycoSuscription extends AbstractGateway
         return $result;
     }
 
+
     public function process_payment_epayco(array $plans, array $customerData, $confirm_url, $subscriptions, $order)
     {
         $subsCreated = $this->subscriptionCreate($plans, $customerData, $confirm_url);
-        
+
         if ($subsCreated->status) {
             if (isset($subsCreated->id)) {
                 $epayco_subscription_id = $subsCreated->id;
@@ -1839,23 +1989,28 @@ class EpaycoSuscription extends AbstractGateway
                 $active_plan = isset($sub->status) ? $sub->status : false;
                 if ($validation || $active_plan) {
                     $messageStatus = $this->handleStatusSubscriptions($subs, $subscriptions, $customerData, $order, $customerId, $suscriptionId, $planId);
+
+                    $ref_payco = isset($sub->data->ref_payco) ? $sub->data->ref_payco : (isset($messageStatus['ref_payco'][0]) ? $messageStatus['ref_payco'][0] : '');
+
+                    $order_url = $order->get_checkout_order_received_url();
+                    $order_url = add_query_arg('ref_payco', urlencode($ref_payco), $order_url);
+
                     $response_status = [
-                            'ref_payco' => $messageStatus['ref_payco'][0],
-                            'orderStatus' => $messageStatus['orderStatus'][0],
-                            'success' => $messageStatus['success'],
-                            'message' => $messageStatus['message'][0],
-                            'date' => $messageStatus['date'][0],
-                            'url' => $order->get_checkout_order_received_url()
-                        ];
+                        'ref_payco' => $messageStatus['ref_payco'][0],
+                        'orderStatus' => $messageStatus['orderStatus'][0],
+                        'success' => $messageStatus['success'],
+                        'message' => $messageStatus['message'][0],
+                        'date' => $messageStatus['date'][0],
+                        'url' => $order_url
+                    ];
                 } else {
-                    error_log("process_payment_epayco: " . json_encode($sub));
                     $subJson = json_decode(json_encode($sub), true);
                     if (class_exists('WC_Logger')) {
                         $logger = wc_get_logger();
                         $logger->info("process_payment_epayco_error_sub:" . json_encode($sub));
                     }
                     $dataError = $subJson;
-                    $message = isset($dataError['message']) ? $dataError['message'] : (isset($dataError["message"]) ? $dataError["message"] : __('Ocurrió un error, por favor contactar con soporte.', 'epayco-subscriptions-for-woocommerce'));
+                    $message = isset($dataError['message']) ? $dataError['message'] : (isset($dataError["message"]) ? $dataError["message"] : __('Ocurrió un error, por favor contactar con soporte.', 'suscripciones_woocommerce'));
                     $errores_listados = [];
                     if (isset($dataError['data']['errors'])) {
                         if (is_array($dataError['data']['errors'])) {
@@ -1889,14 +2044,13 @@ class EpaycoSuscription extends AbstractGateway
                 }
             }
         } else {
-            error_log("process_payment_epayco error: " . json_encode($subsCreated));
             $subsCreatedJson = json_decode(json_encode($subsCreated), true);
             $dataError = $subsCreatedJson;
             if (class_exists('WC_Logger')) {
                 $logger = wc_get_logger();
                 $logger->info("process_payment_epayco_error:" . json_encode($subsCreated));
             }
-            $message = isset($dataError['message']) ? $dataError['message'] : (isset($dataError["message"]) ? $dataError["message"] : __('Ocurrió un error, por favor contactar con soporte.', 'epayco-subscriptions-for-woocommerce'));
+            $message = isset($dataError['message']) ? $dataError['message'] : (isset($dataError["message"]) ? $dataError["message"] : __('Ocurrió un error, por favor contactar con soporte.', 'suscripciones_woocommerce'));
             $errores_listados = [];
             if (isset($dataError['data']['errors'])) {
                 if (is_array($dataError['data']['errors'])) {
@@ -1929,6 +2083,8 @@ class EpaycoSuscription extends AbstractGateway
         }
         return $response_status;
     }
+
+
 
 
     public function getIP()
@@ -1968,6 +2124,7 @@ class EpaycoSuscription extends AbstractGateway
     /**
      * @param $order_id
      */
+
     public function restore_order_stock($order_id, $operation = 'increase')
     {
         $order = wc_get_order($order_id);
@@ -2022,12 +2179,12 @@ class EpaycoSuscription extends AbstractGateway
                 ) {
                     $subscription->payment_failed();
                     $order->update_status('epayco-cancelled');
-                    $order->add_order_note('Pago fallido');
+                    $order->add_order_note(__('Payment failed', 'suscripciones_woocommerce'));
                 } else {
-                    $message = 'Pago rechazado';
+                    $message = __('Payment rejected', 'suscripciones_woocommerce');
                     $messageClass = 'woocommerce-error';
                     $order->update_status('epayco-cancelled');
-                    $order->add_order_note('Pago fallido');
+                    $order->add_order_note(__('Payment failed', 'suscripciones_woocommerce'));
                     $subscription->payment_failed();
                 }
             }
@@ -2050,14 +2207,13 @@ class EpaycoSuscription extends AbstractGateway
 
     public function subscription_epayco_confirm(array $params)
     {
-
         $order_id = trim(sanitize_text_field($params['order_id']));
         $order = new \WC_Order($order_id);
         $current_state = $order->get_status();
         if (isset($params['x_signature'])) {
 
             if (!isset($_REQUEST['_wpnonce']) || !\wp_verify_nonce(\sanitize_text_field(\wp_unslash($_REQUEST['_wpnonce'])), 'epayco_subscription_action')) {
-                wp_die(esc_html__('Nonce verification failed', 'epayco-subscriptions-for-woocommerce'));
+                wp_die(esc_html__('Nonce verification failed', 'suscripciones_woocommerce'));
             }
 
             $x_ref_payco = isset($_REQUEST['x_ref_payco']) ? trim(\sanitize_text_field(\wp_unslash($_REQUEST['x_ref_payco']))) : '';
@@ -2085,7 +2241,7 @@ class EpaycoSuscription extends AbstractGateway
             foreach ($subscriptions as $subscription) {
                 if ($x_cod_transaction_state == 1) {
                     if ($isTestMode == "true") {
-                        $message = 'Pago exitoso Prueba';
+                        $message = __('Successful payment test', 'suscripciones_woocommerce');
                         switch ($this->get_option('epayco_endorder_state')) {
                             case 'epayco-processing': {
                                     $orderStatus = 'epayco_processing';
@@ -2104,25 +2260,27 @@ class EpaycoSuscription extends AbstractGateway
                                 }
                                 break;
                         }
-
-                        if (!($current_state == "epayco_on_hold")) {
-                            // $this->restore_order_stock($order->get_id(), "+");
-                        }
                     } else {
-                        $message = 'Pago exitoso';
+                        $message = __('Successful payment', 'suscripciones_woocommerce');
                         $orderStatus = $this->get_option('epayco_endorder_state');
-                        if (!($current_state == "epayco-on-hold")) {
-                            // $this->restore_order_stock($order->get_id(), "+");
-                        }
+                    }
+
+                    // REDUCIR STOCK UNA SOLA VEZ cuando el pago es aprobado
+                    // El filtro en el constructor previene la reducción automática
+                    foreach ($order->get_items() as $item) {
+                        $product = $item->get_product();
+                        $qty = $item->get_quantity();
+                        wc_update_product_stock($product, $qty, 'decrease');
                     }
 
                     $subscription->payment_complete();
+
                     $order->update_status($orderStatus);
                     $order->add_order_note($message);
 
                     $note = sprintf(
                         /* translators: %1$s será reemplazado con el ID de la suscripción y %2$s con la referencia de pago */
-                        esc_html__('Successful subscription (subscription ID: %1$s), reference (%2$s)', 'epayco-subscriptions-for-woocommerce'),
+                        esc_html__('Successful subscription (subscription ID: %1$s), reference (%2$s)', 'suscripciones_woocommerce'),
                         esc_html($subscription->get_data()['id']),
                         esc_html($x_ref_payco)
                     );
@@ -2141,7 +2299,8 @@ class EpaycoSuscription extends AbstractGateway
                     $x_cod_transaction_state == 11
                 ) {
                     if ($isTestMode == "true") {
-                        $message = 'Pago rechazado Prueba: ' . $x_ref_payco;
+                        /* translators: %s es la referencia de pago de ePayco */
+                        $message = sprintf(__('Payment rejected test: %s', 'suscripciones_woocommerce'), $x_ref_payco);
                         if (
                             $current_state == "epayco_failed" ||
                             $current_state == "epayco_cancelled" ||
@@ -2167,7 +2326,8 @@ class EpaycoSuscription extends AbstractGateway
                         }
                     } else {
                         $counter = 3;
-                        $message = 'Pago rechazado: ' . $x_ref_payco;
+                        /* translators: %s es la referencia de pago de ePayco */
+                        $message = sprintf(__('Payment rejected: %s', 'suscripciones_woocommerce'), $x_ref_payco);
                         if (
                             $current_state == "epayco-failed" ||
                             $current_state == "epayco-cancelled" ||
@@ -2207,13 +2367,13 @@ class EpaycoSuscription extends AbstractGateway
 
                 if ($x_cod_transaction_state == 3) {
                     if ($isTestMode == "true") {
-                        $message = 'Pago pendiente de aprobación Prueba';
+                        $message = __('Pending payment approval test', 'suscripciones_woocommerce');
                         $orderStatus = "epayco_on_hold";
                         if (!($current_state == "epayco_on_hold")) {
                             $this->restore_order_stock($order->get_id(), "+");
                         }
                     } else {
-                        $message = 'Pago pendiente de aprobación';
+                        $message = __('Pending payment approval', 'suscripciones_woocommerce');
                         $orderStatus = "epayco-on-hold";
                         if (!($current_state == "epayco-on-hold")) {
                             $this->restore_order_stock($order->get_id(), "+");
@@ -2237,8 +2397,21 @@ class EpaycoSuscription extends AbstractGateway
 
     public function updateStatusSubscription()
     {
-        $subs = $this->epaycoSdk->subscriptions->getList();
         $logger = new \WC_Logger();
+
+        if (empty($this->epaycoSdk) || empty($this->epaycoSdk->subscriptions)) {
+            $logger->add(self::LOG_SOURCE, "No se puede ejecutar getList(). Revisar inicialización del SDK/credenciales.");
+            return;
+        }
+
+        try {
+            $subs = $this->epaycoSdk->subscriptions->getList();
+        } catch (\Throwable $e) {
+            $logger->add(self::LOG_SOURCE, "Excepción al llamar getList(): " . $e->getMessage());
+            return;
+        }
+
+
         global $wpdb;
         $table_name = $wpdb->prefix . 'wc_orders';
         $counter = 10;
@@ -2250,6 +2423,7 @@ class EpaycoSuscription extends AbstractGateway
 
                 if (empty($epayco_id)) continue;
 
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
                 $meta = $wpdb->get_results(
                     $wpdb->prepare(
                         "SELECT * FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
@@ -2304,15 +2478,6 @@ class EpaycoSuscription extends AbstractGateway
                                         'post_status' => 'wc-' . $desired_status,
                                     ], true);
                                 }
-
-
-
-                                // if (is_wp_error($result)) {
-                                //    // $logger->add(self::LOG_SOURCE, "❌ No se pudo realizar el cambio de estado de la suscripción con wp_update_post ");
-                                // } else {
-                                //  //   $logger->add(self::LOG_SOURCE, "✅ Estado actualizado con update_status y wp_update_post. ID={$wc_subscription_id}");
-                                // }
-
                             }
                         } catch (\Throwable $e) {
                             $logger->add(self::LOG_SOURCE, "❌ No se pudo realizar el cambio de estado de la suscripción con wp_update_post " . $e);
@@ -2320,18 +2485,11 @@ class EpaycoSuscription extends AbstractGateway
 
                         if ($current_status === 'pending-cancel' && $desired_status === 'active') {
                             try {
-                                $sql = $wpdb->prepare(
-                                    "UPDATE {$table_name} SET status = %s WHERE id = %d",
-                                    'wc-active',
-                                    $wc_subscription_id
-                                );
+                                $sql = $wpdb->prepare("UPDATE " . $wpdb->prefix . "wc_customer_lookup SET status = %s WHERE id = %d", 'wc-active', $wc_subscription_id);
+                                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
                                 $result = $wpdb->query($sql);
                                 if ($result === false) {
-                                    $logger->add(self::LOG_SOURCE, "❌ Error en consulta SQL para ID={$wc_subscription_id}");
-                                } elseif ($result === 0) {
-                                    // $logger->add(self::LOG_SOURCE, "ℹ️ SQL ejecutada pero sin cambios en ID={$wc_subscription_id}");
-                                } else {
-                                    // $logger->add(self::LOG_SOURCE, "✅ Consulta SQL ejecutada correctamente para ID={$wc_subscription_id}.");
+                                    $logger->add(self::LOG_SOURCE, "Error en consulta SQL para ID={$wc_subscription_id}");
                                 }
                             } catch (\Throwable $e) {
                                 $logger->add(self::LOG_SOURCE, "❗ Excepción en SQL manual para ID={$wc_subscription_id}: " . $e->getMessage());
@@ -2340,6 +2498,8 @@ class EpaycoSuscription extends AbstractGateway
                     }
                 }
             }
+        } else {
+            $logger->add(self::LOG_SOURCE, "No se encontraron suscripciones");
         }
     }
 
@@ -2384,15 +2544,19 @@ class EpaycoSuscription extends AbstractGateway
         $email       = $customerData['email'];
 
         // Preparar SQL con ON DUPLICATE KEY
-        $sql = $wpdb->prepare("
-            INSERT INTO $table_name (id_payco, customer_id, token_id, email)
+        $sql = $wpdb->prepare(
+            "INSERT INTO " . $wpdb->prefix . "wc_customer_lookup (id_payco, customer_id, token_id, email)
             VALUES (%s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE
                 id_payco = VALUES(id_payco),
                 customer_id = VALUES(customer_id),
-                token_id = VALUES(token_id)
-        ", $id_payco, $customer_id, $token_id, $email);
-
+                token_id = VALUES(token_id)",
+            $id_payco,
+            $customer_id,
+            $token_id,
+            $email
+        );
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $wpdb->query($sql);
     }
 
@@ -2420,78 +2584,42 @@ class EpaycoSuscription extends AbstractGateway
             return isset($request[$key]) ? \sanitize_text_field(\wp_unslash($request[$key])) : null;
         };
 
-        // Determine ePayco reference from possible request keys
-        $referencePayco = $get('x_ref_payco') ?: $get('ref_payco') ?: $get('referencePayco') ?: $get('refPayco');
+        // Capturar ref_payco desde la URL
+        $referencePayco = $get('ref_payco') ?: $get('x_ref_payco') ?: $get('referencePayco') ?: $get('refPayco');
 
-
-        //    $subs = $this->epaycoSdk->charge->transaction($referencePayco);
-        // $data = [
-        //     // Prefer gateway-provided response over order status
-        //     'status'           => $get('x_response') ?: (method_exists($order, 'get_status') ? $order->get_status() : null),
-        //     'referencePayco'   => $referencePayco,
-        //     'transactionDate'  => $get('x_transaction_date'),
-        //     'franchise'        => $get('x_franchise'),
-        //     // Prefer invoice id from gateway if available
-        //     'bill'             => $get('x_id_invoice') ?: (method_exists($order, 'get_order_number') ? $order->get_order_number() : (string) $order_id),
-        //     'authorization'    => $get('x_approval_code'),
-        //     'taxBaseClient'    => is_null($get('x_amount_base')) ? null : (float) $get('x_amount_base'),
-        //     'numberCard'       => $get('x_cardnumber'),
-        //     // Prefer transaction description from gateway
-        //     'description'      => $get('x_description') ?: (method_exists($order, 'get_formatted_billing_full_name') ? $order->get_formatted_billing_full_name() : null),
-        //     'ip'               => $get('x_customer_ip') ?: (method_exists($order, 'get_customer_ip_address') ? $order->get_customer_ip_address() : null),
-        //     'response'         => $get('x_response_reason_text'),
-        //     'currency'         => $get('x_currency_code') ?: (method_exists($order, 'get_currency') ? $order->get_currency() : null),
-        //     'amount'           => is_null($get('x_amount')) ? (method_exists($order, 'get_total') ? (float) $order->get_total() : null) : (float) $get('x_amount'),
-        //     'expirationDate'   => $get('x_expiration_date'),
-        //     'codeProject'      => $get('x_code_project'),
-        //     'pin'              => $get('x_pin'),
-        // ];
-
-        // Language and flags
-        $lang = \get_locale();
-        if (is_string($lang) && strpos($lang, '_') !== false) {
-            $parts = explode('_', $lang);
-            $lang = $parts[0];
-        }
+        // Language (en or es only)
+        $lang = $this->getLanguage();
         $sendEmail = true;
+
+
 
         $this->epaycosuscription->hooks->template->getWoocommerceTemplate(
             'public/checkout/order-received.php',
             [
                 'referencePayco' => $referencePayco,
-                // 'data' => $data,
                 'lang' => $lang,
                 'sendEmail' => $sendEmail,
             ]
         );
     }
 
-    public function epyacoBerarToken()
+    public function epaycoBerarToken()
     {
         $publicKey = $this->get_option('apiKey');
         $privateKey = $this->get_option('privateKey');
-        
-        $cookie_name = $publicKey .  "_apify";
-        if (!isset($_COOKIE[$cookie_name])) {
-            $token = base64_encode($publicKey . ":" . $privateKey);
-            $bearer_token = $token;
-            $cookie_value = $bearer_token;
-            setcookie($cookie_name, $cookie_value, time() + (60 * 14), "/");
-        } else {
-            $bearer_token = $_COOKIE[$cookie_name];
-        }
-        
+        $token = base64_encode($publicKey . ":" . $privateKey);
+        $bearer_token = $token;
         $headers = array(
             'Content-Type' => 'application/json',
             'Authorization' => "Basic " . $bearer_token
         );
-        
+
         return $this->epayco_realizar_llamada_api("login", [], $headers);
     }
 
     public function epayco_realizar_llamada_api($path, $data, $headers, $method = 'POST')
     {
-        $url = 'https://apify-green.epayco.co/' . $path;
+        $url = self::APIFY_BASE_URL . '/' . $path;
 
         $response = wp_remote_post($url, [
             'headers' => $headers,
@@ -2502,7 +2630,10 @@ class EpaycoSuscription extends AbstractGateway
         if (is_wp_error($response)) {
             $error_message = $response->get_error_message();
             //self::$logger->add($this->id, "Error al hacer la llamada a la API de ePayco: " . $error_message);
-            error_log("Error al hacer la llamada a la API de ePayco: " . $error_message);
+            if (defined('WP_DEBUG') && WP_DEBUG) {
+                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                error_log("Error al hacer la llamada a la API de ePayco: " . $error_message);
+            }
             return false;
         } else {
             $response_body = wp_remote_retrieve_body($response);
@@ -2512,9 +2643,34 @@ class EpaycoSuscription extends AbstractGateway
                 return $responseTransaction;
             } else {
                 //self::$logger->add($this->id,"Error en la respuesta de la API de ePayco, código de estado: " . $status_code);
-                error_log("Error en la respuesta de la API de ePayco, código de estado: " . $status_code);
+                if (defined('WP_DEBUG') && WP_DEBUG) {
+                    // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                    error_log("Error en la respuesta de la API de ePayco, código de estado: " . $status_code);
+                }
                 return false;
             }
         }
+    }
+
+    /**
+     * Get WordPress language (normalized to 'en' or 'es' only)
+     * 
+     * @return string 'en' or 'es'
+     */
+    private function getLanguage(): string
+    {
+        $locale = \get_locale();
+
+
+        if (is_string($locale) && strpos($locale, '_') !== false) {
+            $parts = explode('_', $locale);
+            $locale = $parts[0];
+        }
+
+        if ($locale === 'es') {
+            return 'es';
+        }
+
+        return 'en';
     }
 }
