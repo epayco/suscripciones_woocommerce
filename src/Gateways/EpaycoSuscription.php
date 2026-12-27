@@ -42,7 +42,7 @@ class EpaycoSuscription extends AbstractGateway
      */
     public const LOG_SOURCE = 'EpaycoSuscription_Gateway';
 
-    private const APIFY_BASE_URL = 'https://eks-apify-service.epayco.io';
+    private const APIFY_BASE_URL = 'https://apify-green.epayco.co';
 
     // public $cron_data;
 
