@@ -7,7 +7,7 @@
  * @wordpress-plugin
  * Plugin Name:       ePayco Subscriptions for WooCommerce
  * Description:       Plugin ePayco Subscription
- * Version:           6.6.3
+ * Version:           6.6.4
  * Author:            ePayco
  * Text Domain:       suscripciones_woocommerce
  * Author URI:
