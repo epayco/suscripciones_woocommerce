@@ -10,7 +10,7 @@
  * Version:           6.6.4
  * Author:            ePayco
  * Text Domain:       suscripciones_woocommerce
- * Author URI:
+ * Author URI:        https://www.davipay.com/
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Domain Path:       /languages
