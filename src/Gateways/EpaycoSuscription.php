@@ -42,6 +42,8 @@ class EpaycoSuscription extends AbstractGateway
      */
     public const LOG_SOURCE = 'EpaycoSuscription_Gateway';
 
+    private const APIFY_BASE_URL = 'https://apify.epayco.co';
+
     // public $cron_data;
 
     protected EpaycoSdk\Epayco $epaycoSdk;
@@ -391,26 +393,62 @@ class EpaycoSuscription extends AbstractGateway
     /**
      * @param $validationData
      */
-    public function ePaycoSubscription_credentials_validation($validationData)
+    public function ePaycoSubscription_credentials_validation($validationData): void
     {
-        $public_key = sanitize_text_field($validationData['epayco_publickey']);
-        $private_key = sanitize_text_field($validationData['epayco_privatey']);
-        $environment = isset($validationData['environment']) ? sanitize_text_field($validationData['environment']) : ($this->get_option('environment') ? 'test' : 'production');
+        $publicKey = isset($validationData['epayco_publickey']) && is_scalar($validationData['epayco_publickey'])
+            ? trim(sanitize_text_field($validationData['epayco_publickey']))
+            : '';
+        $privateKey = isset($validationData['epayco_privatey']) && is_scalar($validationData['epayco_privatey'])
+            ? trim(sanitize_text_field($validationData['epayco_privatey']))
+            : '';
 
-        // Validate the keys directly with the public key endpoint
-        $validation_url = 'https://secure.payco.co/restpagos/validarllaves?public_key=' . trim($public_key);
-        $response = wp_remote_get($validation_url);
-
-        if (is_wp_error($response)) {
-            return wp_send_json(array(
+        if ('' === $publicKey || '' === $privateKey) {
+            wp_send_json([
                 'success' => false,
-                'message' => 'Error connecting to ePayco API'
-            ));
+                'error_code' => 'invalid_credentials',
+                'message' => __('Both public and private keys are required.', 'suscripciones_woocommerce'),
+            ]);
         }
 
-        $body = wp_remote_retrieve_body($response);
-        $validation_data = json_decode($body, true);
-        return wp_send_json($validation_data);
+        $response = wp_remote_post(self::APIFY_BASE_URL . '/login', [
+            'headers' => [
+                'Authorization' => 'Basic ' . base64_encode($publicKey . ':' . $privateKey),
+                'Accept' => 'application/json',
+            ],
+            'timeout' => 15,
+        ]);
+
+        if (is_wp_error($response)) {
+            wp_send_json([
+                'success' => false,
+                'error_code' => 'connection_error',
+                'message' => __('Could not connect to ePayco to validate the keys.', 'suscripciones_woocommerce'),
+            ]);
+        }
+
+        $statusCode = (int) wp_remote_retrieve_response_code($response);
+        $loginData = json_decode(wp_remote_retrieve_body($response), true);
+
+        if (200 !== $statusCode || !is_array($loginData)) {
+            wp_send_json([
+                'success' => false,
+                'error_code' => 'connection_error',
+                'message' => __('Could not connect to ePayco to validate the keys.', 'suscripciones_woocommerce'),
+            ]);
+        }
+
+        if (empty($loginData['token']) || !is_string($loginData['token'])) {
+            wp_send_json([
+                'success' => false,
+                'error_code' => 'invalid_credentials',
+                'message' => __('The credentials are not valid.', 'suscripciones_woocommerce'),
+            ]);
+        }
+
+        wp_send_json([
+            'success' => true,
+            'message' => __('The credentials were validated successfully.', 'suscripciones_woocommerce'),
+        ]);
     }
 
     /**
@@ -828,34 +866,47 @@ class EpaycoSuscription extends AbstractGateway
         exit;
     }
 
-    // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce checkout flow already nonce-protected
-
     public function validate_ePaycoSubscription_request(): void
     {
         @ob_clean();
 
         if (! empty($_POST)) {
-
-            $public_key = isset($_POST['epayco_publickey'])
-                ? sanitize_text_field(wp_unslash($_POST['epayco_publickey']))
+            $validationData = wp_unslash($_POST);
+            $nonce = isset($validationData['_wpnonce']) && is_string($validationData['_wpnonce'])
+                ? sanitize_text_field($validationData['_wpnonce'])
                 : '';
 
-            if (empty($public_key)) {
+            if (! wp_verify_nonce($nonce, 'epayco_subscription_nonce')) {
                 wp_send_json([
                     'success' => false,
-                    'message' => 'Public key is required'
+                    'error_code' => 'request_error',
+                    'message' => __('The validation request could not be verified.', 'suscripciones_woocommerce'),
                 ]);
-                wp_die();
             }
 
-            do_action('ePaycoSubscription_init_validation', $_POST);
+            $publicKey = isset($validationData['epayco_publickey']) && is_scalar($validationData['epayco_publickey'])
+                ? sanitize_text_field($validationData['epayco_publickey'])
+                : '';
+            $privateKey = isset($validationData['epayco_privatey']) && is_scalar($validationData['epayco_privatey'])
+                ? sanitize_text_field($validationData['epayco_privatey'])
+                : '';
+
+            if ('' === $publicKey || '' === $privateKey) {
+                wp_send_json([
+                    'success' => false,
+                    'error_code' => 'invalid_credentials',
+                    'message' => __('Both public and private keys are required.', 'suscripciones_woocommerce'),
+                ]);
+            }
+
+            $validationData['epayco_publickey'] = $publicKey;
+            $validationData['epayco_privatey'] = $privateKey;
+            do_action('ePaycoSubscription_init_validation', $validationData);
             return;
         }
 
         wp_die('Do not access this page directly (ePayco)');
     }
-
-    // phpcs:enable WordPress.Security.NonceVerification.Missing
 
     public function customerCreate(array $data)
     {
@@ -2568,7 +2619,7 @@ class EpaycoSuscription extends AbstractGateway
 
     public function epayco_realizar_llamada_api($path, $data, $headers, $method = 'POST')
     {
-        $url = 'https://apify.epayco.co/' . $path;
+        $url = self::APIFY_BASE_URL . '/' . $path;
 
         $response = wp_remote_post($url, [
             'headers' => $headers,

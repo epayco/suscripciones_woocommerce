@@ -27,13 +27,13 @@
 4. Busca el plugin descargado en tu equipo y súbelo como cualquier otro archivo.
 5. Después de instalar el .zip lo puedes ver en la lista de plugins instalados , puedes activarlo o desactivarlo.
 6. Para configurar el plugin debes ir a: WooCommerce / Ajustes / Pagos y Ubica la pestaña ePayco.
-7. Configura el plugin ingresando el **P_CUST_ID_CLIENTE**,**P_KEY**, **PRIVATE_KEY**,**PUBLIC_KEY** , los puedes ver en tu [panel de clientes](https://secure.payco.co/clientes/).
+7. Configura el plugin ingresando el **P_CUST_ID_CLIENTE**,**P_KEY**, **PRIVATE_KEY**,**PUBLIC_KEY** , los puedes ver en tu [panel de clientes](https://dashboard.davipay.com/configuration).
 8. Selecciona o crea una página de respuesta donde el usuario será devuelto después de finalizar la compra (por defecto el sistema redirecciona a la pagina de gracias de Woocommerce).
 9. Configurar los productos en el panel de Wordpress: WooCommerce / Productos
    con los respectivos valores para la suscripcion
 10. Realiza una o varias compras para comprobar que todo esté bien.
 11. Si todo está bien recuerda cambiar la variable Modo Prueba a NO y empieza a recibir pagos de forma instantánea y segura con ePayco.
-12. Tener en cuenta que para la cancelación de la suscripciones se debe de realizar por medio del [dashboard](https://dashboard.epayco.co/login) donde encontrar la información de la suscripcion y podra realizar la cancelación de esta.
+12. Tener en cuenta que para la cancelación de la suscripciones se debe de realizar por medio del [dashboard](https://dashboard.davipay.com/login) donde encontrar la información de la suscripcion y podra realizar la cancelación de esta.
 
 ## Tarea programada para realizar las actualizaciones del estado de las suscripciones
 
@@ -61,6 +61,7 @@
 <img src="ImgTutorialWooCommerce/tuto-cron-13.png" width="400px"/>
 
 ## Versiones
+- [ePayco plugin WooCommerce v6.6.4](https://github.com/epayco/suscripciones_woocommerce/releases/tag/6.6.4)
 - [ePayco plugin WooCommerce v6.6.3](https://github.com/epayco/suscripciones_woocommerce/releases/tag/6.6.3)
 - [ePayco plugin WooCommerce v6.6.2](https://github.com/epayco/suscripciones_woocommerce/releases/tag/6.6.2)
 - [ePayco plugin WooCommerce v6.6.1](https://github.com/epayco/suscripciones_woocommerce/releases/tag/6.6.1)
